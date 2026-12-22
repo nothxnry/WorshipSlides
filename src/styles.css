@@ -1,0 +1,246 @@
+@import url("https://googleapis.com");
+
+:root,
+[data-theme="light"] {
+  --bg-page: #dce8f8;
+  --bg-mesh: radial-gradient(
+      at 15% 15%,
+      rgba(37, 99, 235, 0.28) 0px,
+      transparent 50%
+    ),
+    radial-gradient(at 85% 22%, rgba(96, 165, 250, 0.35) 0px, transparent 52%),
+    radial-gradient(at 50% 85%, rgba(147, 197, 253, 0.45) 0px, transparent 60%),
+    #e8f0fa;
+  --surface: rgba(255, 255, 255, 0.38);
+  --surface-solid: rgba(255, 255, 255, 0.85);
+  --surface-subtle: rgba(255, 255, 255, 0.45);
+  --ink: #0f172a;
+  --muted: #334155;
+  --border: rgba(255, 255, 255, 0.78);
+  --border-outer: rgba(37, 99, 235, 0.14);
+  --glass-shadow: 0 10px 30px -8px rgba(15, 23, 42, 0.12),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.95),
+    inset 0 -1px 2px rgba(37, 99, 235, 0.08);
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: rgba(37, 99, 235, 0.14);
+  --accent-text: #ffffff;
+}
+
+[data-theme="dark"] {
+  --bg-page: #050507;
+  --bg-mesh: radial-gradient(
+      at 18% 15%,
+      rgba(245, 158, 11, 0.22) 0px,
+      transparent 48%
+    ),
+    radial-gradient(at 82% 24%, rgba(37, 99, 235, 0.22) 0px, transparent 50%),
+    radial-gradient(at 50% 88%, rgba(217, 119, 6, 0.14) 0px, transparent 60%),
+    #08080b;
+  --surface: rgba(24, 24, 30, 0.38);
+  --surface-solid: rgba(28, 28, 35, 0.85);
+  --surface-subtle: rgba(39, 39, 46, 0.45);
+  --ink: #fafafa;
+  --muted: #cbd5e1;
+  --border: rgba(255, 255, 255, 0.18);
+  --border-outer: rgba(255, 255, 255, 0.08);
+  --glass-shadow: 0 14px 38px -8px rgba(0, 0, 0, 0.65),
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.22),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.45);
+  --accent: #f59e0b;
+  --accent-hover: #d97706;
+  --accent-soft: rgba(245, 158, 11, 0.18);
+  --accent-text: #09090b;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    sans-serif;
+  background: var(--bg-mesh);
+  background-attachment: fixed;
+  color: var(--ink);
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: subpixel-antialiased;
+  -moz-osx-font-smoothing: auto;
+  line-height: 1.5;
+}
+
+h1,
+h2,
+h3,
+.font-display {
+  font-family: "Jost", -apple-system, BlinkMacSystemFont, sans-serif;
+  letter-spacing: -0.02em;
+}
+
+.liquid-glass {
+  background: var(--surface);
+  backdrop-filter: blur(18px) saturate(190%);
+  -webkit-backdrop-filter: blur(18px) saturate(190%);
+  border: 1px solid var(--border);
+  outline: 1px solid var(--border-outer);
+  box-shadow: var(--glass-shadow);
+}
+
+.liquid-pill {
+  background: var(--surface-subtle);
+  backdrop-filter: blur(14px) saturate(180%);
+  -webkit-backdrop-filter: blur(14px) saturate(180%);
+  border: 1px solid var(--border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+.liquid-modal {
+  background: var(--surface-solid);
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
+  border: 1px solid var(--border);
+  outline: 1px solid var(--border-outer);
+  box-shadow: var(--glass-shadow);
+}
+
+.liquid-pill {
+  background: var(--surface-subtle);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  border: 1px solid var(--border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.proj-font-display {
+  font-family: "Jost", sans-serif;
+}
+.proj-font-sans {
+  font-family: "Inter", sans-serif;
+}
+.proj-font-serif {
+  font-family: "Playfair Display", Georgia, serif;
+}
+.proj-font-mono {
+  font-family: "Space Mono", monospace;
+}
+
+input,
+textarea,
+select {
+  font-family: inherit;
+  font-size: 0.875rem;
+  color: var(--ink);
+  background: var(--surface-solid);
+  border: 1px solid var(--border-outer);
+  border-radius: 0.8rem;
+  padding: 0.65rem 0.95rem;
+  width: 100%;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+  border: none;
+  background: transparent;
+  color: inherit;
+  transition: all 0.16s ease;
+}
+
+/* Built-in Static & Textured Slide Backgrounds */
+.bg-sanctuary-dark {
+  background: radial-gradient(circle at 50% 0%, #1e293b 0%, #020617 80%);
+  color: #ffffff;
+}
+
+.bg-pure-white {
+  background: radial-gradient(circle at 50% 20%, #ffffff 0%, #eff6ff 100%);
+  color: #0f172a;
+}
+
+.bg-royal-blue {
+  background: linear-gradient(145deg, #0f172a 0%, #1d4ed8 55%, #3b82f6 100%);
+  color: #ffffff;
+}
+
+.bg-amber-night {
+  background: radial-gradient(
+    circle at 80% 15%,
+    #78350f 0%,
+    #18181b 60%,
+    #09090b 100%
+  );
+  color: #ffffff;
+}
+
+.bg-charcoal-grain {
+  background-color: #141416;
+  background-image: repeating-linear-gradient(
+      128deg,
+      rgba(255, 255, 255, 0.025) 0px,
+      rgba(255, 255, 255, 0.025) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    repeating-linear-gradient(
+      38deg,
+      rgba(0, 0, 0, 0.45) 0px,
+      rgba(0, 0, 0, 0.45) 2px,
+      transparent 2px,
+      transparent 6px
+    ),
+    radial-gradient(circle at 30% 25%, #232327 0%, #0d0d0f 85%);
+  color: #ffffff;
+}
+
+.bg-dark-slate-stone {
+  background-color: #0f172a;
+  background-image: radial-gradient(
+      rgba(148, 163, 184, 0.08) 1px,
+      transparent 0
+    ),
+    radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 0),
+    linear-gradient(160deg, #1e293b 0%, #090d16 100%);
+  background-size: 22px 22px, 13px 13px, 100% 100%;
+  background-position: 0 0, 6px 6px, 0 0;
+  color: #ffffff;
+}
+
+.bg-midnight-linen {
+  background-color: #111113;
+  background-image: repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.022) 0px,
+      rgba(255, 255, 255, 0.022) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.022) 0px,
+      rgba(255, 255, 255, 0.022) 1px,
+      transparent 1px,
+      transparent 3px
+    ),
+    radial-gradient(circle at 50% 50%, #1c1c21 0%, #09090b 100%);
+  color: #ffffff;
+}
+
+.bg-warm-paper-texture {
+  background-color: #f4f1ea;
+  background-image: radial-gradient(rgba(15, 23, 42, 0.045) 1px, transparent 0),
+    linear-gradient(180deg, #faf8f5 0%, #ece7dd 100%);
+  background-size: 16px 16px, 100% 100%;
+  color: #0f172a;
+}
