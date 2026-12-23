@@ -14,16 +14,18 @@ import {
   Search,
 } from "lucide-react";
 import { MotionCanvas } from "./MotionCanvas";
+import { MediaBg } from "./mediaHelper";
 
 export function formatLyricsForSlides(raw: string, maxLines = 4): string {
   if (!raw) return "";
   const cleaned = raw
-    .replace(/\r\n/g, "\n")
+    .split("\r\n")
+    .join("\n")
     .replace(/\[[^\]]+\]/g, "\n")
     .trim();
 
   const blocks = cleaned
-    .split(/\n\s*\n/)
+    .split("\n\n")
     .map((b) =>
       b
         .split("\n")
@@ -59,8 +61,6 @@ export function SettingsModal({
   fontSize,
   setFontSize,
   hasMediaBackground,
-  activeVideoUrl,
-  activeImageUrl,
   hasValidCustomMedia,
   theme,
   setTheme,
@@ -334,7 +334,7 @@ export function SettingsModal({
                   Song Title Intro Slide
                 </div>
                 <div style={{ fontSize: "0.75rem", color: "var(--muted)" }}>
-                  Show title & artist slide before lyrics begin
+                  Show title and artist slide before lyrics begin
                 </div>
               </div>
               <button
@@ -370,7 +370,7 @@ export function SettingsModal({
             >
               <div>
                 <div style={{ fontSize: "0.875rem", fontWeight: 600 }}>
-                  Fade Between Songs & Slides
+                  Fade Between Songs and Slides
                 </div>
                 <div style={{ fontSize: "0.75rem", color: "var(--muted)" }}>
                   Smooth cross-fade transition during projection
@@ -418,59 +418,15 @@ export function SettingsModal({
                   : "#FFFFFF",
               }}
             >
-              {hasValidCustomMedia && activeVideoUrl && (
-                <>
-                  <video
-                    key={activeVideoUrl}
-                    src={activeVideoUrl}
-                    autoPlay
-                    loop
-                    muted
-                    playsInline
-                    style={{
-                      position: "absolute",
-                      inset: 0,
-                      width: "100%",
-                      height: "100%",
-                      objectFit: "cover",
-                    }}
-                  />
-                  <div
-                    style={{
-                      position: "absolute",
-                      inset: 0,
-                      backgroundColor: "#000",
-                      opacity: overlayDarkness / 100,
-                    }}
-                  />
-                </>
+              {hasValidCustomMedia && (
+                <MediaBg
+                  url={customMediaUrl}
+                  overlayDarkness={overlayDarkness}
+                  onImageError={() => setCustomMediaFailed(true)}
+                />
               )}
               {!hasValidCustomMedia && selectedBg.type === "video" && (
                 <MotionCanvas mode={selectedBg.id} />
-              )}
-              {activeImageUrl && (
-                <>
-                  <img
-                    src={activeImageUrl}
-                    alt=""
-                    onError={() => setCustomMediaFailed(true)}
-                    style={{
-                      position: "absolute",
-                      inset: 0,
-                      width: "100%",
-                      height: "100%",
-                      objectFit: "cover",
-                    }}
-                  />
-                  <div
-                    style={{
-                      position: "absolute",
-                      inset: 0,
-                      backgroundColor: "#000",
-                      opacity: overlayDarkness / 100,
-                    }}
-                  />
-                </>
               )}
               <span
                 className={slideFont.className}
@@ -499,7 +455,7 @@ export function SettingsModal({
                 marginBottom: "0.5rem",
               }}
             >
-              <Film size={14} /> Default Motion Scene & Textured Background
+              <Film size={14} /> Default Motion Scene and Textured Background
             </label>
             <div
               style={{
@@ -576,7 +532,8 @@ export function SettingsModal({
                   marginBottom: "0.35rem",
                 }}
               >
-                Custom Image or Looping Video URL (.mp4 / .jpg / .png)
+                Custom Background Link (YouTube, Vimeo, Google Drive, .mp4, or
+                Image URL)
               </label>
               <input
                 type="url"
@@ -585,7 +542,7 @@ export function SettingsModal({
                   setCustomMediaUrl(e.target.value);
                   setCustomMediaFailed(false);
                 }}
-                placeholder="https://... (paste direct .mp4 video or image link)"
+                placeholder="Paste YouTube, Vimeo, Google Drive, .mp4, or any image link..."
               />
             </div>
 
@@ -730,7 +687,7 @@ export function SongModal({
 
   const slideCount = song.lyrics
     ? formatLyricsForSlides(song.lyrics, maxLinesPerSlide)
-        .split(/\n\s*\n/)
+        .split("\n\n")
         .filter(Boolean).length
     : 0;
 
@@ -957,7 +914,7 @@ export function SongModal({
           <textarea
             rows={8}
             required
-            placeholder="Click 'Auto-Fill Lyrics' above or paste lyrics here (blank lines separate slides)..."
+            placeholder="Click Auto-Fill Lyrics above or paste lyrics here (blank lines separate slides)..."
             value={song.lyrics || ""}
             onChange={(e) => setSong({ ...song, lyrics: e.target.value })}
           />
@@ -981,6 +938,7 @@ export function SongModal({
     </div>
   );
 }
+
 const CUSTOM_SLIDE_TEMPLATES = [
   {
     label: "Countdown (5m)",
@@ -1001,10 +959,11 @@ const CUSTOM_SLIDE_TEMPLATES = [
   },
   {
     label: "Offering",
-    heading: "Tithes & Offering",
+    heading: "Tithes and Offering",
     body: "Thank you for your generosity and faithfulness.",
   },
 ];
+
 export function SetlistModal({
   modalTitle,
   isOpen,
@@ -1160,7 +1119,7 @@ export function SetlistModal({
                 marginBottom: "0.4rem",
               }}
             >
-              Songs & Per-Song Backgrounds
+              Songs and Per-Song Backgrounds
             </label>
 
             <div style={{ position: "relative", marginBottom: "0.5rem" }}>
@@ -1286,7 +1245,7 @@ export function SetlistModal({
                   color: "var(--muted)",
                 }}
               >
-                Custom Slides & Countdown
+                Custom Slides and Countdown
               </label>
               <div
                 style={{
@@ -1403,7 +1362,6 @@ export function SetlistModal({
                         flexWrap: "wrap",
                       }}
                     >
-                      {/* Screen Position Selector */}
                       <select
                         value={entry.position || "center"}
                         onChange={(e) => {
@@ -1458,7 +1416,7 @@ export function SetlistModal({
                           opacity: idx === 0 ? 0.3 : 1,
                         }}
                       >
-                        ↑
+                        Up
                       </button>
                       <button
                         type="button"
@@ -1469,7 +1427,7 @@ export function SetlistModal({
                           opacity: idx === items.length - 1 ? 0.3 : 1,
                         }}
                       >
-                        ↓
+                        Down
                       </button>
                       <button
                         type="button"
