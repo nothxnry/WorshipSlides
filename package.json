@@ -28,6 +28,9 @@
   "build": {
     "appId": "com.worshipslides.app",
     "productName": "WorshipSlides",
+    "asarUnpack": [
+      "icon.png"
+    ],
     "files": [
       "dist/**/*",
       "electron/**/*",
