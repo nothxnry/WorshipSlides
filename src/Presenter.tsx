@@ -53,6 +53,7 @@ export function Presenter({
   defaultBg,
   presets,
   customMediaUrl,
+  uploadedMediaKind,
   customMediaFailed,
   setCustomMediaFailed,
   overlayDarkness,
@@ -123,7 +124,7 @@ export function Presenter({
     const liveUseCustom =
       !liveOverrideBg && trimmedCustomUrl.length > 0 && !customMediaFailed;
     const parsedMedia = liveUseCustom
-      ? parseCustomMedia(trimmedCustomUrl)
+      ? parseCustomMedia(trimmedCustomUrl, uploadedMediaKind)
       : { kind: "none" as const, src: "" };
     const liveHasMedia = liveUseCustom || liveBg.type === "video";
 
@@ -399,6 +400,7 @@ export function Presenter({
       {useCustomMedia && (
         <MediaBg
           url={trimmedCustomUrl}
+          uploadedKind={uploadedMediaKind}
           overlayDarkness={overlayDarkness}
           onImageError={() => setCustomMediaFailed(true)}
         />
