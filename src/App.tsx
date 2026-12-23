@@ -10,6 +10,7 @@ import {
 } from "./AppModals";
 import { SetlistsView, SongsView } from "./Views";
 import { Presenter } from "./Presenter";
+import { parseCustomMedia } from "./mediaHelper";
 import { Music, ListMusic, Settings, LogOut, Sun, Moon } from "lucide-react";
 
 const PRESET_BACKGROUNDS = [
@@ -101,13 +102,14 @@ const SLIDE_FONTS = [
 ];
 
 function BrandLogo({ size = 28 }: { size?: number }) {
+  const svgNs = "http://w3.org";
   return (
     <svg
       width={size}
       height={size}
       viewBox="0 0 36 36"
       fill="none"
-      xmlns="http://w3.org"
+      xmlns={svgNs}
     >
       <defs>
         <linearGradient
@@ -449,24 +451,11 @@ export default function App() {
     }
   }
 
-  const trimmedCustomUrl = customMediaUrl.trim();
-  const cleanUrlLower = trimmedCustomUrl.split("?")[0].toLowerCase();
-  const isCustomVideo =
-    cleanUrlLower.endsWith(".mp4") ||
-    cleanUrlLower.endsWith(".webm") ||
-    cleanUrlLower.endsWith(".ogg");
-  const hasValidCustomMedia = trimmedCustomUrl.length > 0 && !customMediaFailed;
-  const activeVideoUrl =
-    hasValidCustomMedia && isCustomVideo
-      ? trimmedCustomUrl
-      : !hasValidCustomMedia && selectedBg.type === "video"
-      ? selectedBg.url
-      : "";
-  const activeImageUrl =
-    hasValidCustomMedia && !isCustomVideo ? trimmedCustomUrl : "";
+  const parsedCustom = parseCustomMedia(customMediaUrl);
+  const hasValidCustomMedia =
+    parsedCustom.kind !== "none" && !customMediaFailed;
   const hasMediaBackground = Boolean(
-    (hasValidCustomMedia && (activeVideoUrl || activeImageUrl)) ||
-      (!hasValidCustomMedia && selectedBg.type === "video")
+    hasValidCustomMedia || selectedBg.type === "video"
   );
 
   if (presentingSlides) {
@@ -824,6 +813,7 @@ export default function App() {
           </div>
         </div>
       </header>
+
       <main
         style={{
           flex: 1,
@@ -878,7 +868,7 @@ export default function App() {
           />
         )}
       </main>
-      ``
+
       <SettingsModal
         show={showSettings}
         onClose={() => setShowSettings(false)}
@@ -896,8 +886,6 @@ export default function App() {
         fontSize={fontSize}
         setFontSize={setFontSize}
         hasMediaBackground={hasMediaBackground}
-        activeVideoUrl={activeVideoUrl}
-        activeImageUrl={activeImageUrl}
         hasValidCustomMedia={hasValidCustomMedia}
         theme={theme}
         setTheme={setTheme}
@@ -908,6 +896,7 @@ export default function App() {
         fadeEnabled={fadeEnabled}
         setFadeEnabled={setFadeEnabled}
       />
+
       <SongModal
         title="Add Song"
         song={newSong}
@@ -917,6 +906,7 @@ export default function App() {
         submitLabel="Save Song"
         maxLinesPerSlide={maxLinesPerSlide}
       />
+
       <SongModal
         title="Rename / Edit Song"
         song={editingSong}
@@ -926,6 +916,7 @@ export default function App() {
         submitLabel="Save Changes"
         maxLinesPerSlide={maxLinesPerSlide}
       />
+
       <SetlistModal
         modalTitle="New Setlist"
         isOpen={showNewSetlist}
@@ -939,6 +930,7 @@ export default function App() {
         submitLabel="Save Setlist"
         presets={PRESET_BACKGROUNDS}
       />
+
       <SetlistModal
         modalTitle="Rename / Edit Setlist"
         isOpen={Boolean(editingSetlist)}
