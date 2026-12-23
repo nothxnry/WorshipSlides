@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { X, Plus, Film, Type, Check, Sparkles, Settings, Monitor, Scissors, Sun, Moon, Search, Upload, BarChart3, Download, Trash2, Tag } from 'lucide-react';
 import { MotionCanvas } from './MotionCanvas';
 import { MediaBg } from './mediaHelper';
@@ -34,7 +34,7 @@ export function SettingsModal({
   overlayDarkness, slideFont, setSlideFont, fonts, fontSize, setFontSize,
   hasMediaBackground, hasValidCustomMedia,
   theme, setTheme, maxLinesPerSlide, setMaxLinesPerSlide, showTitleSlides, setShowTitleSlides,
-  fadeEnabled, setFadeEnabled, songs = []
+  fadeEnabled, setFadeEnabled, recordHistory, setRecordHistory, songs = []
 }: any) {
   const [settingsTab, setSettingsTab] = useState<'projection' | 'general' | 'ccli' | 'details'>('projection');
   const [uploadedFileName, setUploadedFileName] = useState('');
@@ -43,6 +43,10 @@ export function SettingsModal({
   const [historyVersion, setHistoryVersion] = useState(0);
   const [licenses, setLicenses] = useState(() => getSongLicenses());
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (show) setLicenses(getSongLicenses());
+  }, [show]);
 
   if (!show) return null;
 
@@ -85,10 +89,9 @@ export function SettingsModal({
       (entry.copyright || '').toLowerCase().includes(historyFilter.toLowerCase())
   );
 
-  // Aggregate usage counts per song & CCLI number over the 2-year window
   const songCountsMap = new Map<string, { title: string; artist: string; ccli: string; copyright: string; count: number; lastPlayed: number }>();
   historyLogs.forEach((entry) => {
-    const liveMeta = (entry.songId && licenses[entry.songId]) || {};
+    const liveMeta = (entry.songId && licenses[entry.songId]) || licenses[entry.title] || {};
     const effectiveCcli = entry.ccliNumber || liveMeta.ccliNumber || '';
     const effectiveCopy = entry.copyright || liveMeta.copyright || '';
     const key = effectiveCcli ? `ccli:${effectiveCcli}` : `title:${entry.title.toLowerCase()}`;
@@ -116,7 +119,7 @@ export function SettingsModal({
       ['Date', 'Time', 'Song Title', 'Artist', 'CCLI Number', 'Copyright Tag', 'Setlist / Source'],
       ...historyLogs.map((l) => {
         const d = new Date(l.timestamp);
-        const liveMeta = (l.songId && licenses[l.songId]) || {};
+        const liveMeta = (l.songId && licenses[l.songId]) || licenses[l.title] || {};
         const ccli = l.ccliNumber || liveMeta.ccliNumber || '';
         const copy = l.copyright || liveMeta.copyright || '';
         return [
@@ -233,7 +236,7 @@ export function SettingsModal({
                 </div>
               ) : (
                 filteredSongsForCcli.map((s: any) => {
-                  const meta = licenses[s.id] || { ccliNumber: '', copyright: '' };
+                  const meta = licenses[s.id] || licenses[s.title] || { ccliNumber: '', copyright: '' };
                   return (
                     <div key={s.id} style={{ padding: '0.8rem', borderRadius: '0.85rem', border: '1px solid var(--border-outer)', background: 'var(--surface-solid)', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -362,7 +365,7 @@ export function SettingsModal({
                   </div>
                 ) : (
                   filteredLogs.map((entry) => {
-                    const liveMeta = (entry.songId && licenses[entry.songId]) || {};
+                    const liveMeta = (entry.songId && licenses[entry.songId]) || licenses[entry.title] || {};
                     const ccli = entry.ccliNumber || liveMeta.ccliNumber || '';
                     const copy = entry.copyright || liveMeta.copyright || '';
                     return (
@@ -407,6 +410,25 @@ export function SettingsModal({
                   <Moon size={13} /> Dark
                 </button>
               </div>
+            </div>
+
+            {/* Record History Toggle (Practice / Rehearsal Mode) */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.85rem 1rem', borderRadius: '0.85rem', border: '1px solid var(--border-outer)', background: 'var(--surface-solid)' }}>
+              <div>
+                <div style={{ fontSize: '0.875rem', fontWeight: 600 }}>Record Projection History</div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>Turn off during rehearsals so practice runs aren't logged</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRecordHistory(!recordHistory)}
+                style={{
+                  padding: '0.4rem 0.85rem', borderRadius: '0.6rem', fontSize: '0.8rem', fontWeight: 600,
+                  background: recordHistory ? '#16A34A' : 'var(--surface-subtle)',
+                  color: recordHistory ? '#FFFFFF' : 'var(--muted)'
+                }}
+              >
+                {recordHistory ? 'Recording On' : 'Paused (Practice)'}
+              </button>
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.85rem 1rem', borderRadius: '0.85rem', border: '1px solid var(--border-outer)', background: 'var(--surface-solid)' }}>
@@ -598,7 +620,7 @@ export function SongModal({ title, song, setSong, onSubmit, onClose, submitLabel
   if (!song) return null;
 
   const slideCount = song.lyrics
-    ? formatLyricsForSlides(song.lyrics, maxLinesPerSlide).split('\n\n').filter(Boolean).length
+    ? formatLyricsForSlides(song.lyrics, maxLinesPerSlide).split(/\n\s*\n/).filter(Boolean).length
     : 0;
 
   async function handleAutoFill() {
@@ -654,7 +676,7 @@ export function SongModal({ title, song, setSong, onSubmit, onClose, submitLabel
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 40, background: 'rgba(0,0,0,0.45)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-      <div className="liquid-modal" style={{ borderRadius: '1.35rem', maxWidth: '500px', width: '100%', padding: '1.75rem' }}>
+      <div className="liquid-modal" style={{ borderRadius: '1.35rem', maxWidth: '500px', width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: '1.75rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
           <h2 className="font-display" style={{ fontSize: '1.25rem', fontWeight: 700 }}>{title}</h2>
           <button onClick={onClose} style={{ color: 'var(--muted)' }}><X size={20} /></button>
@@ -666,6 +688,19 @@ export function SongModal({ title, song, setSong, onSubmit, onClose, submitLabel
           <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '0.65rem' }}>
             <input placeholder="Artist (e.g. Bethel Music)" value={song.artist || ''} onChange={(e) => setSong({ ...song, artist: e.target.value })} />
             <input placeholder="Key (e.g. G)" value={song.key || ''} onChange={(e) => setSong({ ...song, key: e.target.value })} />
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.6fr', gap: '0.65rem' }}>
+            <input
+              placeholder="CCLI # (optional, e.g. 7117726)"
+              value={song.ccliNumber || ''}
+              onChange={(e) => setSong({ ...song, ccliNumber: e.target.value })}
+            />
+            <input
+              placeholder="Copyright Tag (optional)"
+              value={song.copyright || ''}
+              onChange={(e) => setSong({ ...song, copyright: e.target.value })}
+            />
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
@@ -708,7 +743,7 @@ export function SongModal({ title, song, setSong, onSubmit, onClose, submitLabel
           </div>
 
           <textarea
-            rows={8}
+            rows={7}
             required
             placeholder="Click Auto-Fill Lyrics above or paste lyrics here (blank lines separate slides)..."
             value={song.lyrics || ''}
