@@ -8,8 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-        "dist:win": "npm run build && electron-builder --win nsis --publish never"
-
+    "dist:win": "npm run build && electron-builder --win nsis --publish never"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",
@@ -31,9 +30,11 @@
     "productName": "WorshipSlides",
     "files": [
       "dist/**/*",
-      "electron/**/*"
+      "electron/**/*",
+      "icon.png"
     ],
     "win": {
+      "icon": "icon.png",
       "target": [
         {
           "target": "nsis",
