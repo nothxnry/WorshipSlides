@@ -824,7 +824,6 @@ export default function App() {
           </div>
         </div>
       </header>
-
       <main
         style={{
           flex: 1,
@@ -879,7 +878,7 @@ export default function App() {
           />
         )}
       </main>
-
+      ``
       <SettingsModal
         show={showSettings}
         onClose={() => setShowSettings(false)}
@@ -909,7 +908,6 @@ export default function App() {
         fadeEnabled={fadeEnabled}
         setFadeEnabled={setFadeEnabled}
       />
-
       <SongModal
         title="Add Song"
         song={newSong}
@@ -919,7 +917,6 @@ export default function App() {
         submitLabel="Save Song"
         maxLinesPerSlide={maxLinesPerSlide}
       />
-
       <SongModal
         title="Rename / Edit Song"
         song={editingSong}
@@ -929,7 +926,6 @@ export default function App() {
         submitLabel="Save Changes"
         maxLinesPerSlide={maxLinesPerSlide}
       />
-
       <SetlistModal
         modalTitle="New Setlist"
         isOpen={showNewSetlist}
@@ -943,7 +939,6 @@ export default function App() {
         submitLabel="Save Setlist"
         presets={PRESET_BACKGROUNDS}
       />
-
       <SetlistModal
         modalTitle="Rename / Edit Setlist"
         isOpen={Boolean(editingSetlist)}
