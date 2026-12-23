@@ -1,17 +1,18 @@
-const { app, BrowserWindow, session } = require('electron');
+const { app, BrowserWindow } = require('electron');
 const path = require('path');
 
-// Replace this with your live Vercel URL if you prefer loading the live cloud build,
-// or leave it as-is to load the offline bundled dist/ folder directly inside the .exe!
 const USE_LOCAL_BUNDLE = true;
 
 function createWindow() {
+  const iconPath = path.join(__dirname, '..', 'icon.png');
+
   const win = new BrowserWindow({
     width: 1280,
     height: 800,
     minWidth: 960,
     minHeight: 640,
     title: 'WorshipSlides',
+    icon: iconPath,
     autoHideMenuBar: true,
     backgroundColor: '#020617',
     webPreferences: {
@@ -20,7 +21,6 @@ function createWindow() {
     },
   });
 
-  // Allow the "2nd Screen" projector popup window to open cleanly
   win.webContents.setWindowOpenHandler(({ frameName }) => {
     if (frameName === 'WorshipSlidesProjector') {
       return {
@@ -29,6 +29,7 @@ function createWindow() {
           width: 1280,
           height: 720,
           title: 'WorshipSlides Projector',
+          icon: iconPath,
           autoHideMenuBar: true,
           backgroundColor: '#020617',
         },
