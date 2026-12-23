@@ -912,6 +912,11 @@ export default function App() {
         setShowTitleSlides={setShowTitleSlides}
         fadeEnabled={fadeEnabled}
         setFadeEnabled={setFadeEnabled}
+        showTitleSlides={showTitleSlides}
+        setShowTitleSlides={setShowTitleSlides}
+        fadeEnabled={fadeEnabled}
+        setFadeEnabled={setFadeEnabled}
+        songs={songs}
       />
 
       <SongModal
