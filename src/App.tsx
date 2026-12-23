@@ -11,6 +11,7 @@ import {
 import { SetlistsView, SongsView } from "./Views";
 import { Presenter } from "./Presenter";
 import { parseCustomMedia } from "./mediaHelper";
+import { logProjectedSongs } from "./historyHelper";
 import { Music, ListMusic, Settings, LogOut, Sun, Moon } from "lucide-react";
 
 const PRESET_BACKGROUNDS = [
@@ -193,6 +194,9 @@ export default function App() {
   const [fadeEnabled, setFadeEnabled] = useState<boolean>(true);
   const [selectedBg, setSelectedBg] = useState<any>(PRESET_BACKGROUNDS[0]);
   const [customMediaUrl, setCustomMediaUrl] = useState("");
+  const [uploadedMediaKind, setUploadedMediaKind] = useState<
+    "video" | "image" | ""
+  >("");
   const [customMediaFailed, setCustomMediaFailed] = useState(false);
   const [overlayDarkness] = useState(45);
   const [slideFont, setSlideFont] = useState(SLIDE_FONTS[0]);
@@ -414,6 +418,8 @@ export default function App() {
 
   function startPresentationFromSetlist(setlistItem: any) {
     const slides: any[] = [];
+    const projectedSongs: any[] = [];
+
     (setlistItem.song_ids || []).forEach((entry: any) => {
       if (entry && typeof entry === "object" && entry.type === "custom") {
         slides.push({
@@ -430,10 +436,17 @@ export default function App() {
         const songId = entry && typeof entry === "object" ? entry.id : entry;
         const bgId = entry && typeof entry === "object" ? entry.bgId || "" : "";
         const song = songs.find((s) => s.id === songId);
-        if (song) slides.push(...buildSlidesForSong(song, bgId));
+        if (song) {
+          projectedSongs.push(song);
+          slides.push(...buildSlidesForSong(song, bgId));
+        }
       }
     });
+
     if (slides.length > 0) {
+      if (projectedSongs.length > 0) {
+        logProjectedSongs(projectedSongs, setlistItem.title);
+      }
       setCurrentSlideIdx(0);
       setPresentingSlides(slides);
     } else {
@@ -446,12 +459,13 @@ export default function App() {
   function startSingleSongPresentation(song: any) {
     const slides = buildSlidesForSong(song, songBgMap[song.id] || "");
     if (slides.length > 0) {
+      logProjectedSongs([song], "Single Song");
       setCurrentSlideIdx(0);
       setPresentingSlides(slides);
     }
   }
 
-  const parsedCustom = parseCustomMedia(customMediaUrl);
+  const parsedCustom = parseCustomMedia(customMediaUrl, uploadedMediaKind);
   const hasValidCustomMedia =
     parsedCustom.kind !== "none" && !customMediaFailed;
   const hasMediaBackground = Boolean(
@@ -468,6 +482,7 @@ export default function App() {
         defaultBg={selectedBg}
         presets={PRESET_BACKGROUNDS}
         customMediaUrl={customMediaUrl}
+        uploadedMediaKind={uploadedMediaKind}
         customMediaFailed={customMediaFailed}
         setCustomMediaFailed={setCustomMediaFailed}
         overlayDarkness={overlayDarkness}
@@ -877,6 +892,8 @@ export default function App() {
         presets={PRESET_BACKGROUNDS}
         customMediaUrl={customMediaUrl}
         setCustomMediaUrl={setCustomMediaUrl}
+        uploadedMediaKind={uploadedMediaKind}
+        setUploadedMediaKind={setUploadedMediaKind}
         customMediaFailed={customMediaFailed}
         setCustomMediaFailed={setCustomMediaFailed}
         overlayDarkness={overlayDarkness}
