@@ -9,6 +9,7 @@ import {
   List,
 } from "lucide-react";
 import { MotionCanvas } from "./MotionCanvas";
+import { MediaBg, parseCustomMedia } from "./mediaHelper";
 
 export function getPositionStyle(pos?: string): React.CSSProperties {
   switch (pos) {
@@ -99,15 +100,7 @@ export function Presenter({
   const trimmedCustomUrl = (customMediaUrl || "").trim();
   const useCustomMedia =
     !overrideBg && trimmedCustomUrl.length > 0 && !customMediaFailed;
-  const cleanUrlLower = trimmedCustomUrl.split("?")[0].toLowerCase();
-  const isCustomVideo =
-    cleanUrlLower.endsWith(".mp4") ||
-    cleanUrlLower.endsWith(".webm") ||
-    cleanUrlLower.endsWith(".ogg");
-
-  const isMotion = useCustomMedia ? isCustomVideo : activeBg.type === "video";
-  const isImage = useCustomMedia && !isCustomVideo;
-  const hasMedia = isMotion || isImage;
+  const hasMedia = useCustomMedia || activeBg.type === "video";
 
   const mins = ("0" + Math.floor(secondsLeft / 60)).slice(-2);
   const secs = ("0" + (secondsLeft % 60)).slice(-2);
@@ -129,11 +122,10 @@ export function Presenter({
     const liveBg = liveOverrideBg || defaultBg;
     const liveUseCustom =
       !liveOverrideBg && trimmedCustomUrl.length > 0 && !customMediaFailed;
-    const liveIsMotion = liveUseCustom
-      ? isCustomVideo
-      : liveBg.type === "video";
-    const liveIsImage = liveUseCustom && !isCustomVideo;
-    const liveHasMedia = liveIsMotion || liveIsImage;
+    const parsedMedia = liveUseCustom
+      ? parseCustomMedia(trimmedCustomUrl)
+      : { kind: "none" as const, src: "" };
+    const liveHasMedia = liveUseCustom || liveBg.type === "video";
 
     const textColor = liveBg.isLight && !liveHasMedia ? "#0F172A" : "#FFFFFF";
     const shadow = liveHasMedia ? "0 4px 24px rgba(0,0,0,0.6)" : "none";
@@ -191,15 +183,19 @@ export function Presenter({
       }
     }
 
-    const mediaHtml = liveIsImage
-      ? `<img src="${trimmedCustomUrl}" style="position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0" /><div style="position:fixed;inset:0;background:#000;opacity:${
-          overlayDarkness / 100
-        };z-index:1"></div>`
-      : liveUseCustom && isCustomVideo
-      ? `<video src="${trimmedCustomUrl}" autoplay loop muted playsinline style="position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0"></video><div style="position:fixed;inset:0;background:#000;opacity:${
-          overlayDarkness / 100
-        };z-index:1"></div>`
-      : "";
+    let mediaHtml = "";
+    if (!isBlackout && parsedMedia.kind !== "none") {
+      const dimLayer = `<div style="position:fixed;inset:0;background:#000;opacity:${
+        overlayDarkness / 100
+      };z-index:1"></div>`;
+      if (parsedMedia.kind === "youtube" || parsedMedia.kind === "vimeo") {
+        mediaHtml = `<iframe src="${parsedMedia.src}" allow="autoplay; fullscreen" style="position:fixed;top:50%;left:50%;width:177.78vh;height:100vh;min-width:100%;min-height:56.25vw;transform:translate(-50%,-50%);border:none;pointer-events:none;z-index:0"></iframe>${dimLayer}`;
+      } else if (parsedMedia.kind === "video") {
+        mediaHtml = `<video src="${parsedMedia.src}" autoplay loop muted playsinline style="position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0"></video>${dimLayer}`;
+      } else {
+        mediaHtml = `<img src="${parsedMedia.src}" style="position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0" />${dimLayer}`;
+      }
+    }
 
     root.className = !isBlackout && !liveHasMedia ? liveBg.className || "" : "";
     root.style.backgroundColor = isBlackout ? "#000000" : "#020617";
@@ -212,7 +208,14 @@ export function Presenter({
 
     const textLayer = doc.getElementById("ws-proj-text");
     const mediaLayer = doc.getElementById("ws-proj-media");
-    if (mediaLayer) mediaLayer.innerHTML = isBlackout ? "" : mediaHtml;
+    if (
+      mediaLayer &&
+      mediaLayer.getAttribute("data-src") !==
+        parsedMedia.src + String(isBlackout)
+    ) {
+      mediaLayer.setAttribute("data-src", parsedMedia.src + String(isBlackout));
+      mediaLayer.innerHTML = mediaHtml;
+    }
     if (textLayer) {
       textLayer.className = slideFont.className || "";
       textLayer.style.cssText = `position:relative;z-index:10;display:flex;flex-direction:column;width:100%;height:100%;box-sizing:border-box;padding:3rem;${posCss}`;
@@ -284,10 +287,6 @@ export function Presenter({
       var w = c.width = window.innerWidth;
       var h = c.height = window.innerHeight;
       window.addEventListener('resize', function() { w = c.width = window.innerWidth; h = c.height = window.innerHeight; });
-
-      var mist = Array.from({length: 420}, function() {
-        return {x: Math.random()*w, y: Math.random()*h, r: 0.5+Math.random()*1.1, a: 0.08+Math.random()*0.16};
-      });
       var rainStreaks = Array.from({length: 130}, function() {
         return {x: Math.random()*w, y: Math.random()*h, len: 45+Math.random()*75, speed: 9+Math.random()*9, alpha: 0.16+Math.random()*0.28, width: 0.8+Math.random()*0.8};
       });
@@ -300,7 +299,6 @@ export function Presenter({
       var stars = Array.from({length: 140}, function() {
         return {x: Math.random()*w, y: Math.random()*h, r: 1+Math.random()*2, s: 0.2+Math.random()*0.3, p: Math.random()*6.28};
       });
-
       var tick = 0;
       function loop() {
         tick += 0.015;
@@ -313,44 +311,26 @@ export function Presenter({
             var g = ctx.createLinearGradient(0,0,w,h);
             g.addColorStop(0,'#1E3A5F'); g.addColorStop(0.5,'#2E5278'); g.addColorStop(1,'#14263D');
             ctx.fillStyle = g; ctx.fillRect(0,0,w,h);
-
-            mist.forEach(function(m){
-              ctx.beginPath(); ctx.arc(m.x,m.y,m.r,0,6.28);
-              ctx.fillStyle='rgba(224,242,254,'+m.a+')'; ctx.fill();
-            });
-
             rainStreaks.forEach(function(st){
               var tailX = st.x + st.len * 0.08;
               var tailY = st.y - st.len;
               var grad = ctx.createLinearGradient(tailX, tailY, st.x, st.y);
               grad.addColorStop(0, 'rgba(224,242,254,0)');
               grad.addColorStop(1, 'rgba(224,242,254,' + st.alpha + ')');
-              ctx.beginPath();
-              ctx.moveTo(tailX, tailY);
-              ctx.lineTo(st.x, st.y);
-              ctx.strokeStyle = grad;
-              ctx.lineWidth = st.width;
-              ctx.stroke();
-              st.y += st.speed;
-              st.x -= st.speed * 0.08;
+              ctx.beginPath(); ctx.moveTo(tailX, tailY); ctx.lineTo(st.x, st.y);
+              ctx.strokeStyle = grad; ctx.lineWidth = st.width; ctx.stroke();
+              st.y += st.speed; st.x -= st.speed * 0.08;
               if (st.y - st.len > h) { st.y = -10; st.x = Math.random() * (w + 100); }
             });
-
             glassRivulets.forEach(function(rv){
               var topY = rv.y - rv.tail;
               var trailGrad = ctx.createLinearGradient(rv.x, topY, rv.x, rv.y);
               trailGrad.addColorStop(0, 'rgba(186,230,253,0)');
               trailGrad.addColorStop(1, 'rgba(186,230,253,0.26)');
-              ctx.beginPath();
-              ctx.moveTo(rv.x, topY);
-              ctx.lineTo(rv.x, rv.y);
-              ctx.strokeStyle = trailGrad;
-              ctx.lineWidth = rv.r * 1.1;
-              ctx.stroke();
-              ctx.beginPath();
-              ctx.ellipse(rv.x, rv.y, rv.r * 0.85, rv.r * 1.25, 0, 0, 6.28);
-              ctx.fillStyle = 'rgba(224,242,254,0.42)';
-              ctx.fill();
+              ctx.beginPath(); ctx.moveTo(rv.x, topY); ctx.lineTo(rv.x, rv.y);
+              ctx.strokeStyle = trailGrad; ctx.lineWidth = rv.r * 1.1; ctx.stroke();
+              ctx.beginPath(); ctx.ellipse(rv.x, rv.y, rv.r * 0.85, rv.r * 1.25, 0, 0, 6.28);
+              ctx.fillStyle = 'rgba(224,242,254,0.42)'; ctx.fill();
               rv.y += rv.speed;
               if (topY > h) { rv.y = -10; rv.x = Math.random()*w; }
             });
@@ -416,61 +396,16 @@ export function Presenter({
         color: hasMedia ? "#FFFFFF" : activeBg.isLight ? "#0F172A" : "#FFFFFF",
       }}
     >
-      {useCustomMedia && isCustomVideo && (
-        <>
-          <video
-            key={trimmedCustomUrl}
-            src={trimmedCustomUrl}
-            autoPlay
-            loop
-            muted
-            playsInline
-            style={{
-              position: "absolute",
-              inset: 0,
-              width: "100%",
-              height: "100%",
-              objectFit: "cover",
-            }}
-          />
-          <div
-            style={{
-              position: "absolute",
-              inset: 0,
-              backgroundColor: "#000",
-              opacity: overlayDarkness / 100,
-            }}
-          />
-        </>
+      {useCustomMedia && (
+        <MediaBg
+          url={trimmedCustomUrl}
+          overlayDarkness={overlayDarkness}
+          onImageError={() => setCustomMediaFailed(true)}
+        />
       )}
 
       {!useCustomMedia && activeBg.type === "video" && (
         <MotionCanvas mode={activeBg.id} />
-      )}
-
-      {isImage && (
-        <>
-          <img
-            src={trimmedCustomUrl}
-            alt=""
-            onError={() => setCustomMediaFailed(true)}
-            style={{
-              position: "absolute",
-              inset: 0,
-              width: "100%",
-              height: "100%",
-              objectFit: "cover",
-            }}
-          />
-          <div
-            style={{
-              position: "absolute",
-              inset: 0,
-              backgroundColor: "#000",
-              opacity: overlayDarkness / 100,
-            }}
-          />
-        </>
       )}
 
       <div
