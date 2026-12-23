@@ -1,10 +1,17 @@
 const { app, BrowserWindow } = require('electron');
 const path = require('path');
+const fs = require('fs');
 
 const USE_LOCAL_BUNDLE = true;
 
+function getIconPath() {
+  const unpacked = path.join(process.resourcesPath || '', 'app.asar.unpacked', 'icon.png');
+  if (fs.existsSync(unpacked)) return unpacked;
+  return path.join(__dirname, '..', 'icon.png');
+}
+
 function createWindow() {
-  const iconPath = path.join(__dirname, '..', 'icon.png');
+  const iconPath = getIconPath();
 
   const win = new BrowserWindow({
     width: 1280,
