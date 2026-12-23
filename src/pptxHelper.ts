@@ -1,5 +1,3 @@
-// Pure browser-native .pptx importer & exporter (uses built-in CompressionStream / DecompressionStream)
-
 function escXml(str: string): string {
   return (str || '')
     .replace(/&/g, '&amp;')
@@ -15,13 +13,11 @@ export interface PptxSlideData {
   isTitle?: boolean;
 }
 
-// 1. IMPORT .PPTX -> Extracts text from every slide in a PowerPoint file
 export async function parsePptxFile(file: File): Promise<PptxSlideData[]> {
   const buf = await file.arrayBuffer();
   const view = new DataView(buf);
   const bytes = new Uint8Array(buf);
 
-  // Locate End of Central Directory (EOCD)
   let eocdOffset = -1;
   for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) {
     if (view.getUint32(i, true) === 0x06054b50) {
@@ -97,7 +93,6 @@ export async function parsePptxFile(file: File): Promise<PptxSlideData[]> {
   return extracted;
 }
 
-// CRC32 helper for valid ZIP / PPTX generation
 const CRC_TABLE = (() => {
   const t = new Uint32Array(256);
   for (let i = 0; i < 256; i++) {
@@ -116,10 +111,22 @@ function crc32(data: Uint8Array): number {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-// 2. EXPORT .PPTX -> Builds a clean 16:9 widescreen PowerPoint presentation
 export function downloadAsPptx(filename: string, slides: PptxSlideData[]) {
   const enc = new TextEncoder();
   const safeSlides = slides.length > 0 ? slides : [{ title: filename, body: '' }];
+
+  const nsBase = ['http://openxmlformats.org', 'officeDocument', '2006'].join('/');
+  const nsPres = [nsBase, 'presentationml'].join('/');
+  const nsDraw = [nsBase, 'drawingml'].join('/');
+  const nsRels = [nsBase, 'relationships'].join('/');
+  const nsPkgRels = ['http://openxmlformats.org', 'package', '2006', 'relationships'].join('/');
+  const nsTypes = ['http://openxmlformats.org', 'package', '2006', 'content-types'].join('/');
+
+  const relPres = `${nsRels}/officeDocument`;
+  const relSlide = `${nsRels}/slide`;
+  const relMaster = `${nsRels}/slideMaster`;
+  const relLayout = `${nsRels}/slideLayout`;
+  const relTheme = `${nsRels}/theme`;
 
   const files: Array<{ name: string; data: Uint8Array }> = [];
 
@@ -134,7 +141,7 @@ export function downloadAsPptx(filename: string, slides: PptxSlideData[]) {
     name: '[Content_Types].xml',
     data: enc.encode(
       `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
-        `<Types xmlns="http://openxmlformats.org">` +
+        `<Types xmlns="${nsTypes}">` +
         `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
         `<Default Extension="xml" ContentType="application/xml"/>` +
         `<Override PartName="/ppt/presentation.xml" ContentType="application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"/>` +
@@ -150,8 +157,8 @@ export function downloadAsPptx(filename: string, slides: PptxSlideData[]) {
     name: '_rels/.rels',
     data: enc.encode(
       `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
-        `<Relationships xmlns="http://openxmlformats.org">` +
-        `<Relationship Id="rId1" Type="http://openxmlformats.org" Target="ppt/presentation.xml"/>` +
+        `<Relationships xmlns="${nsPkgRels}">` +
+        `<Relationship Id="rId1" Type="${relPres}" Target="ppt/presentation.xml"/>` +
         `</Relationships>`
     ),
   });
@@ -159,7 +166,7 @@ export function downloadAsPptx(filename: string, slides: PptxSlideData[]) {
   const presRels = safeSlides
     .map(
       (_, i) =>
-        `<Relationship Id="rId${i + 2}" Type="http://openxmlformats.org" Target="slides/slide${i + 1}.xml"/>`
+        `<Relationship Id="rId${i + 2}" Type="${relSlide}" Target="slides/slide${i + 1}.xml"/>`
     )
     .join('');
 
@@ -167,8 +174,8 @@ export function downloadAsPptx(filename: string, slides: PptxSlideData[]) {
     name: 'ppt/_rels/presentation.xml.rels',
     data: enc.encode(
       `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
-        `<Relationships xmlns="http://openxmlformats.org">` +
-        `<Relationship Id="rId1" Type="http://openxmlformats.org" Target="slideMasters/slideMaster1.xml"/>` +
+        `<Relationships xmlns="${nsPkgRels}">` +
+        `<Relationship Id="rId1" Type="${relMaster}" Target="slideMasters/slideMaster1.xml"/>` +
         presRels +
         `</Relationships>`
     ),
@@ -182,7 +189,7 @@ export function downloadAsPptx(filename: string, slides: PptxSlideData[]) {
     name: 'ppt/presentation.xml',
     data: enc.encode(
       `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
-        `<p:presentation xmlns:a="http://openxmlformats.org" xmlns:r="http://openxmlformats.org" xmlns:p="http://openxmlformats.org">` +
+        `<p:presentation xmlns:a="${nsDraw}" xmlns:r="${nsRels}" xmlns:p="${nsPres}">` +
         `<p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>` +
         `<p:sldIdLst>${sldIdLst}</p:sldIdLst>` +
         `<p:sldSz cx="12192000" cy="6858000"/>` +
@@ -195,9 +202,9 @@ export function downloadAsPptx(filename: string, slides: PptxSlideData[]) {
     name: 'ppt/slideMasters/_rels/slideMaster1.xml.rels',
     data: enc.encode(
       `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
-        `<Relationships xmlns="http://openxmlformats.org">` +
-        `<Relationship Id="rId1" Type="http://openxmlformats.org" Target="../slideLayouts/slideLayout1.xml"/>` +
-        `<Relationship Id="rId2" Type="http://openxmlformats.org" Target="../theme/theme1.xml"/>` +
+        `<Relationships xmlns="${nsPkgRels}">` +
+        `<Relationship Id="rId1" Type="${relLayout}" Target="../slideLayouts/slideLayout1.xml"/>` +
+        `<Relationship Id="rId2" Type="${relTheme}" Target="../theme/theme1.xml"/>` +
         `</Relationships>`
     ),
   });
@@ -206,7 +213,7 @@ export function downloadAsPptx(filename: string, slides: PptxSlideData[]) {
     name: 'ppt/slideMasters/slideMaster1.xml',
     data: enc.encode(
       `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
-        `<p:sldMaster xmlns:a="http://openxmlformats.org" xmlns:r="http://openxmlformats.org" xmlns:p="http://openxmlformats.org">` +
+        `<p:sldMaster xmlns:a="${nsDraw}" xmlns:r="${nsRels}" xmlns:p="${nsPres}">` +
         `<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld>` +
         `<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" hlink="hlink" folHlink="folHlink"/>` +
         `<p:sldLayoutIdLst><p:sldLayoutId id="2147483649" r:id="rId1"/></p:sldLayoutIdLst>` +
@@ -218,8 +225,8 @@ export function downloadAsPptx(filename: string, slides: PptxSlideData[]) {
     name: 'ppt/slideLayouts/_rels/slideLayout1.xml.rels',
     data: enc.encode(
       `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
-        `<Relationships xmlns="http://openxmlformats.org">` +
-        `<Relationship Id="rId1" Type="http://openxmlformats.org" Target="../slideMasters/slideMaster1.xml"/>` +
+        `<Relationships xmlns="${nsPkgRels}">` +
+        `<Relationship Id="rId1" Type="${relMaster}" Target="../slideMasters/slideMaster1.xml"/>` +
         `</Relationships>`
     ),
   });
@@ -228,7 +235,7 @@ export function downloadAsPptx(filename: string, slides: PptxSlideData[]) {
     name: 'ppt/slideLayouts/slideLayout1.xml',
     data: enc.encode(
       `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
-        `<p:sldLayout xmlns:a="http://openxmlformats.org" xmlns:r="http://openxmlformats.org" xmlns:p="http://openxmlformats.org" type="blank">` +
+        `<p:sldLayout xmlns:a="${nsDraw}" xmlns:r="${nsRels}" xmlns:p="${nsPres}" type="blank">` +
         `<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld>` +
         `</p:sldLayout>`
     ),
@@ -238,7 +245,7 @@ export function downloadAsPptx(filename: string, slides: PptxSlideData[]) {
     name: 'ppt/theme/theme1.xml',
     data: enc.encode(
       `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
-        `<a:theme xmlns:a="http://openxmlformats.org" name="WorshipSlides">` +
+        `<a:theme xmlns:a="${nsDraw}" name="WorshipSlides">` +
         `<a:themeElements>` +
         `<a:clrScheme name="Worship"><a:dk1><a:srgbClr val="020617"/></a:dk1><a:lt1><a:srgbClr val="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="0F172A"/></a:dk2><a:lt2><a:srgbClr val="F8FAFC"/></a:lt2><a:accent1><a:srgbClr val="2563EB"/></a:accent1><a:accent2><a:srgbClr val="3B82F6"/></a:accent2><a:accent3><a:srgbClr val="60A5FA"/></a:accent3><a:accent4><a:srgbClr val="93C5FD"/></a:accent4><a:accent5><a:srgbClr val="1D4ED8"/></a:accent5><a:accent6><a:srgbClr val="1E40AF"/></a:accent6><a:hlink><a:srgbClr val="2563EB"/></a:hlink><a:folHlink><a:srgbClr val="1D4ED8"/></a:folHlink></a:clrScheme>` +
         `<a:fontScheme name="Worship"><a:majorFont><a:latin typeface="Calibri"/></a:majorFont><a:minorFont><a:latin typeface="Calibri"/></a:minorFont></a:fontScheme>` +
@@ -253,8 +260,8 @@ export function downloadAsPptx(filename: string, slides: PptxSlideData[]) {
       name: `ppt/slides/_rels/slide${idx + 1}.xml.rels`,
       data: enc.encode(
         `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
-          `<Relationships xmlns="http://openxmlformats.org">` +
-          `<Relationship Id="rId1" Type="http://openxmlformats.org" Target="../slideLayouts/slideLayout1.xml"/>` +
+          `<Relationships xmlns="${nsPkgRels}">` +
+          `<Relationship Id="rId1" Type="${relLayout}" Target="../slideLayouts/slideLayout1.xml"/>` +
           `</Relationships>`
       ),
     });
@@ -287,7 +294,7 @@ export function downloadAsPptx(filename: string, slides: PptxSlideData[]) {
       name: `ppt/slides/slide${idx + 1}.xml`,
       data: enc.encode(
         `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
-          `<p:sld xmlns:a="http://openxmlformats.org" xmlns:r="http://openxmlformats.org" xmlns:p="http://openxmlformats.org">` +
+          `<p:sld xmlns:a="${nsDraw}" xmlns:r="${nsRels}" xmlns:p="${nsPres}">` +
           `<p:cSld>` +
           `<p:bg><p:bgPr><a:solidFill><a:srgbClr val="0F172A"/></a:solidFill><a:effectLst/></p:bgPr></p:bg>` +
           `<p:spTree>` +
@@ -304,7 +311,6 @@ export function downloadAsPptx(filename: string, slides: PptxSlideData[]) {
     });
   });
 
-  // Pack uncompressed ZIP (Store method 0 — fast & universally supported by PowerPoint, Keynote, Google Slides)
   const localChunks: Uint8Array[] = [];
   const cdChunks: Uint8Array[] = [];
   let offset = 0;
