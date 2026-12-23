@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useRef } from "react";
 import {
   X,
   Plus,
@@ -12,9 +12,14 @@ import {
   Sun,
   Moon,
   Search,
+  Upload,
+  BarChart3,
+  Download,
+  Trash2,
 } from "lucide-react";
 import { MotionCanvas } from "./MotionCanvas";
 import { MediaBg } from "./mediaHelper";
+import { getProjectionHistory, clearProjectionHistory } from "./historyHelper";
 
 export function formatLyricsForSlides(raw: string, maxLines = 4): string {
   if (!raw) return "";
@@ -52,6 +57,8 @@ export function SettingsModal({
   presets,
   customMediaUrl,
   setCustomMediaUrl,
+  uploadedMediaKind,
+  setUploadedMediaKind,
   customMediaFailed,
   setCustomMediaFailed,
   overlayDarkness,
@@ -71,11 +78,98 @@ export function SettingsModal({
   fadeEnabled,
   setFadeEnabled,
 }: any) {
-  const [settingsTab, setSettingsTab] = useState<"projection" | "general">(
-    "projection"
-  );
+  const [settingsTab, setSettingsTab] = useState<
+    "projection" | "general" | "details"
+  >("projection");
+  const [uploadedFileName, setUploadedFileName] = useState("");
+  const [historyFilter, setHistoryFilter] = useState("");
+  const [historyVersion, setHistoryVersion] = useState(0);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   if (!show) return null;
+
+  function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const isVideo = file.type.startsWith("video/");
+    const kind = isVideo ? "video" : "image";
+    setUploadedFileName(file.name);
+    setUploadedMediaKind(kind);
+    setCustomMediaFailed(false);
+
+    // Save small images (< 2.5MB) as base64 so they persist across reloads; use fast blob URL for videos/large files
+    if (!isVideo && file.size < 2.5 * 1024 * 1024) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === "string") {
+          setCustomMediaUrl(reader.result);
+        }
+      };
+      reader.readAsDataURL(file);
+    } else {
+      const objectUrl = URL.createObjectURL(file);
+      setCustomMediaUrl(objectUrl);
+    }
+  }
+
+  const historyLogs = settingsTab === "details" ? getProjectionHistory() : [];
+  const filteredLogs = historyLogs.filter(
+    (entry) =>
+      entry.title.toLowerCase().includes(historyFilter.toLowerCase()) ||
+      entry.source.toLowerCase().includes(historyFilter.toLowerCase()) ||
+      (entry.artist || "").toLowerCase().includes(historyFilter.toLowerCase())
+  );
+
+  // Aggregate play counts per song over the 2-year window
+  const songCountsMap = new Map<
+    string,
+    { title: string; artist: string; count: number; lastPlayed: number }
+  >();
+  historyLogs.forEach((entry) => {
+    const key = entry.title.toLowerCase();
+    const prev = songCountsMap.get(key);
+    if (!prev) {
+      songCountsMap.set(key, {
+        title: entry.title,
+        artist: entry.artist || "",
+        count: 1,
+        lastPlayed: entry.timestamp,
+      });
+    } else {
+      prev.count += 1;
+      if (entry.timestamp > prev.lastPlayed) prev.lastPlayed = entry.timestamp;
+    }
+  });
+  const topSongs = Array.from(songCountsMap.values()).sort(
+    (a, b) => b.count - a.count
+  );
+
+  function exportHistoryCsv() {
+    const rows = [
+      ["Date", "Time", "Song Title", "Artist", "Setlist / Source"],
+      ...historyLogs.map((l) => {
+        const d = new Date(l.timestamp);
+        return [
+          d.toLocaleDateString(),
+          d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          `"${(l.title || "").replace(/"/g, '""')}"`,
+          `"${(l.artist || "").replace(/"/g, '""')}"`,
+          `"${(l.source || "").replace(/"/g, '""')}"`,
+        ];
+      }),
+    ];
+    const csvContent =
+      "data:text/csv;charset=utf-8," + rows.map((r) => r.join(",")).join("\n");
+    const link = document.createElement("a");
+    link.setAttribute("href", encodeURI(csvContent));
+    link.setAttribute(
+      "download",
+      `worshipslides-2yr-history-${new Date().toISOString().slice(0, 10)}.csv`
+    );
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
 
   return (
     <div
@@ -95,7 +189,7 @@ export function SettingsModal({
         className="liquid-modal"
         style={{
           borderRadius: "1.35rem",
-          maxWidth: "520px",
+          maxWidth: "560px",
           width: "100%",
           maxHeight: "90vh",
           overflowY: "auto",
@@ -114,7 +208,7 @@ export function SettingsModal({
             className="font-display"
             style={{ fontSize: "1.25rem", fontWeight: 700 }}
           >
-            Settings
+            Settings & Details
           </h2>
           <button
             onClick={onClose}
@@ -128,7 +222,7 @@ export function SettingsModal({
           className="liquid-pill"
           style={{
             display: "grid",
-            gridTemplateColumns: "1fr 1fr",
+            gridTemplateColumns: "1fr 1fr 1fr",
             padding: "0.25rem",
             borderRadius: "0.8rem",
             gap: "0.25rem",
@@ -139,14 +233,14 @@ export function SettingsModal({
             type="button"
             onClick={() => setSettingsTab("general")}
             style={{
-              padding: "0.5rem 0.75rem",
+              padding: "0.5rem 0.6rem",
               borderRadius: "0.6rem",
-              fontSize: "0.85rem",
+              fontSize: "0.82rem",
               fontWeight: 600,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              gap: "0.45rem",
+              gap: "0.4rem",
               background:
                 settingsTab === "general"
                   ? "var(--surface-solid)"
@@ -158,20 +252,20 @@ export function SettingsModal({
                   : "none",
             }}
           >
-            <Settings size={15} /> General
+            <Settings size={14} /> General
           </button>
           <button
             type="button"
             onClick={() => setSettingsTab("projection")}
             style={{
-              padding: "0.5rem 0.75rem",
+              padding: "0.5rem 0.6rem",
               borderRadius: "0.6rem",
-              fontSize: "0.85rem",
+              fontSize: "0.82rem",
               fontWeight: 600,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
-              gap: "0.45rem",
+              gap: "0.4rem",
               background:
                 settingsTab === "projection"
                   ? "var(--surface-solid)"
@@ -184,11 +278,371 @@ export function SettingsModal({
                   : "none",
             }}
           >
-            <Monitor size={15} /> Projection
+            <Monitor size={14} /> Projection
+          </button>
+          <button
+            type="button"
+            onClick={() => setSettingsTab("details")}
+            style={{
+              padding: "0.5rem 0.6rem",
+              borderRadius: "0.6rem",
+              fontSize: "0.82rem",
+              fontWeight: 600,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              gap: "0.4rem",
+              background:
+                settingsTab === "details"
+                  ? "var(--surface-solid)"
+                  : "transparent",
+              color: settingsTab === "details" ? "var(--ink)" : "var(--muted)",
+              boxShadow:
+                settingsTab === "details"
+                  ? "0 2px 6px rgba(0,0,0,0.06)"
+                  : "none",
+            }}
+          >
+            <BarChart3 size={14} /> Advanced Details
           </button>
         </div>
 
-        {settingsTab === "general" ? (
+        {settingsTab === "details" ? (
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: "1rem",
+              marginBottom: "1.5rem",
+            }}
+            data-v={historyVersion}
+          >
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(3, 1fr)",
+                gap: "0.6rem",
+              }}
+            >
+              <div
+                style={{
+                  padding: "0.75rem",
+                  borderRadius: "0.8rem",
+                  border: "1px solid var(--border-outer)",
+                  background: "var(--surface-solid)",
+                  textAlign: "center",
+                }}
+              >
+                <div
+                  className="font-display"
+                  style={{
+                    fontSize: "1.35rem",
+                    fontWeight: 700,
+                    color: "var(--accent)",
+                  }}
+                >
+                  {historyLogs.length}
+                </div>
+                <div style={{ fontSize: "0.72rem", color: "var(--muted)" }}>
+                  Total Projections (2 Yr)
+                </div>
+              </div>
+              <div
+                style={{
+                  padding: "0.75rem",
+                  borderRadius: "0.8rem",
+                  border: "1px solid var(--border-outer)",
+                  background: "var(--surface-solid)",
+                  textAlign: "center",
+                }}
+              >
+                <div
+                  className="font-display"
+                  style={{
+                    fontSize: "1.35rem",
+                    fontWeight: 700,
+                    color: "var(--ink)",
+                  }}
+                >
+                  {topSongs.length}
+                </div>
+                <div style={{ fontSize: "0.72rem", color: "var(--muted)" }}>
+                  Unique Songs Used
+                </div>
+              </div>
+              <div
+                style={{
+                  padding: "0.75rem",
+                  borderRadius: "0.8rem",
+                  border: "1px solid var(--border-outer)",
+                  background: "var(--surface-solid)",
+                  textAlign: "center",
+                }}
+              >
+                <div
+                  className="font-display"
+                  style={{
+                    fontSize: "1.35rem",
+                    fontWeight: 700,
+                    color: "var(--ink)",
+                  }}
+                >
+                  730d
+                </div>
+                <div style={{ fontSize: "0.72rem", color: "var(--muted)" }}>
+                  Retention Window
+                </div>
+              </div>
+            </div>
+
+            {topSongs.length > 0 && (
+              <div
+                style={{
+                  padding: "0.85rem",
+                  borderRadius: "0.85rem",
+                  border: "1px solid var(--border-outer)",
+                  background: "var(--surface-solid)",
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: "0.78rem",
+                    fontWeight: 700,
+                    color: "var(--muted)",
+                    marginBottom: "0.5rem",
+                  }}
+                >
+                  Song Usage Summary (Last 2 Years)
+                </div>
+                <div
+                  style={{
+                    maxHeight: "130px",
+                    overflowY: "auto",
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "0.4rem",
+                  }}
+                >
+                  {topSongs.map((s) => (
+                    <div
+                      key={s.title}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        fontSize: "0.8rem",
+                        paddingBottom: "0.35rem",
+                        borderBottom: "1px solid var(--border-outer)",
+                      }}
+                    >
+                      <div>
+                        <span style={{ fontWeight: 600 }}>{s.title}</span>
+                        {s.artist && (
+                          <span
+                            style={{
+                              color: "var(--muted)",
+                              marginLeft: "0.35rem",
+                              fontSize: "0.74rem",
+                            }}
+                          >
+                            • {s.artist}
+                          </span>
+                        )}
+                      </div>
+                      <div
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "0.5rem",
+                        }}
+                      >
+                        <span
+                          style={{ fontSize: "0.72rem", color: "var(--muted)" }}
+                        >
+                          Last: {new Date(s.lastPlayed).toLocaleDateString()}
+                        </span>
+                        <span
+                          style={{
+                            padding: "0.15rem 0.55rem",
+                            borderRadius: "999px",
+                            background: "var(--accent-soft)",
+                            color: "var(--accent)",
+                            fontWeight: 700,
+                            fontSize: "0.72rem",
+                          }}
+                        >
+                          {s.count}x
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div>
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  marginBottom: "0.45rem",
+                  gap: "0.5rem",
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: "0.78rem",
+                    fontWeight: 700,
+                    color: "var(--muted)",
+                  }}
+                >
+                  Projection Log (Songs & Setlists)
+                </span>
+                <div style={{ display: "flex", gap: "0.4rem" }}>
+                  {historyLogs.length > 0 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={exportHistoryCsv}
+                        style={{
+                          padding: "0.3rem 0.6rem",
+                          borderRadius: "0.5rem",
+                          fontSize: "0.72rem",
+                          fontWeight: 600,
+                          background: "var(--accent-soft)",
+                          color: "var(--accent)",
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "0.3rem",
+                        }}
+                      >
+                        <Download size={12} /> Export CSV
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (
+                            window.confirm(
+                              "Clear all 2-year song projection history?"
+                            )
+                          ) {
+                            clearProjectionHistory();
+                            setHistoryVersion((v) => v + 1);
+                          }
+                        }}
+                        style={{
+                          padding: "0.3rem 0.5rem",
+                          borderRadius: "0.5rem",
+                          fontSize: "0.72rem",
+                          color: "#EF4444",
+                          border: "1px solid var(--border-outer)",
+                          display: "flex",
+                          alignItems: "center",
+                        }}
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div style={{ position: "relative", marginBottom: "0.5rem" }}>
+                <Search
+                  size={13}
+                  color="var(--muted)"
+                  style={{
+                    position: "absolute",
+                    left: "0.8rem",
+                    top: "50%",
+                    transform: "translateY(-50%)",
+                  }}
+                />
+                <input
+                  type="text"
+                  placeholder="Filter by song title or setlist name..."
+                  value={historyFilter}
+                  onChange={(e) => setHistoryFilter(e.target.value)}
+                  style={{
+                    paddingLeft: "2.1rem",
+                    paddingTop: "0.45rem",
+                    paddingBottom: "0.45rem",
+                    fontSize: "0.8rem",
+                  }}
+                />
+              </div>
+
+              <div
+                style={{
+                  maxHeight: "175px",
+                  overflowY: "auto",
+                  border: "1px solid var(--border-outer)",
+                  borderRadius: "0.8rem",
+                  background: "var(--surface-solid)",
+                }}
+              >
+                {filteredLogs.length === 0 ? (
+                  <div
+                    style={{
+                      padding: "1.25rem",
+                      textAlign: "center",
+                      fontSize: "0.8rem",
+                      color: "var(--muted)",
+                    }}
+                  >
+                    No projected songs recorded yet. Present any song or setlist
+                    to start tracking!
+                  </div>
+                ) : (
+                  filteredLogs.map((entry) => (
+                    <div
+                      key={entry.id}
+                      style={{
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                        padding: "0.55rem 0.85rem",
+                        borderBottom: "1px solid var(--border-outer)",
+                        fontSize: "0.8rem",
+                        gap: "0.5rem",
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontWeight: 600 }}>{entry.title}</div>
+                        <div
+                          style={{ fontSize: "0.72rem", color: "var(--muted)" }}
+                        >
+                          {entry.source === "Single Song"
+                            ? "Single Song"
+                            : `Setlist: ${entry.source}`}
+                        </div>
+                      </div>
+                      <div
+                        style={{
+                          textAlign: "right",
+                          fontSize: "0.72rem",
+                          color: "var(--muted)",
+                          flexShrink: 0,
+                        }}
+                      >
+                        <div>
+                          {new Date(entry.timestamp).toLocaleDateString()}
+                        </div>
+                        <div>
+                          {new Date(entry.timestamp).toLocaleTimeString([], {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          </div>
+        ) : settingsTab === "general" ? (
           <div
             style={{
               display: "flex",
@@ -421,6 +875,7 @@ export function SettingsModal({
               {hasValidCustomMedia && (
                 <MediaBg
                   url={customMediaUrl}
+                  uploadedKind={uploadedMediaKind}
                   overlayDarkness={overlayDarkness}
                   onImageError={() => setCustomMediaFailed(true)}
                 />
@@ -475,6 +930,8 @@ export function SettingsModal({
                     onClick={() => {
                       setSelectedBg(bg);
                       setCustomMediaUrl("");
+                      setUploadedMediaKind("");
+                      setUploadedFileName("");
                       setCustomMediaFailed(false);
                     }}
                     style={{
@@ -522,27 +979,73 @@ export function SettingsModal({
               })}
             </div>
 
+            {/* File Upload + URL Input */}
             <div style={{ marginBottom: "1.25rem" }}>
-              <label
+              <div
                 style={{
-                  display: "block",
-                  fontSize: "0.8rem",
-                  fontWeight: 600,
-                  color: "var(--muted)",
-                  marginBottom: "0.35rem",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  marginBottom: "0.4rem",
+                  flexWrap: "wrap",
+                  gap: "0.4rem",
                 }}
               >
-                Custom Background Link (YouTube, Vimeo, Google Drive, .mp4, or
-                Image URL)
-              </label>
+                <label
+                  style={{
+                    fontSize: "0.8rem",
+                    fontWeight: 600,
+                    color: "var(--muted)",
+                  }}
+                >
+                  Custom Background (Upload File or Paste Link)
+                </label>
+                <div>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*,video/mp4,video/webm,video/ogg"
+                    onChange={handleFileUpload}
+                    style={{ display: "none" }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    style={{
+                      padding: "0.35rem 0.75rem",
+                      borderRadius: "0.6rem",
+                      fontSize: "0.78rem",
+                      fontWeight: 600,
+                      background: "var(--accent-soft)",
+                      color: "var(--accent)",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "0.35rem",
+                    }}
+                  >
+                    <Upload size={13} />{" "}
+                    {uploadedFileName
+                      ? `Uploaded: ${uploadedFileName.slice(0, 18)}`
+                      : "Upload Image / Video"}
+                  </button>
+                </div>
+              </div>
+
               <input
-                type="url"
-                value={customMediaUrl}
+                type="text"
+                value={
+                  customMediaUrl.startsWith("blob:") ||
+                  customMediaUrl.startsWith("data:")
+                    ? uploadedFileName || "Local Uploaded File"
+                    : customMediaUrl
+                }
                 onChange={(e) => {
+                  setUploadedMediaKind("");
+                  setUploadedFileName("");
                   setCustomMediaUrl(e.target.value);
                   setCustomMediaFailed(false);
                 }}
-                placeholder="Paste YouTube, Vimeo, Google Drive, .mp4, or any image link..."
+                placeholder="Or paste YouTube, Vimeo, Google Drive, .mp4, or image link..."
               />
             </div>
 
