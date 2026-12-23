@@ -1,43 +1,52 @@
 import React from "react";
 
-export function parseCustomMedia(url: string) {
+export function parseCustomMedia(
+  url: string,
+  uploadedKind?: "video" | "image" | ""
+) {
   const clean = (url || "").trim();
   if (!clean) return { kind: "none" as const, src: "" };
 
-  // YouTube links (watch?v=, youtu.be/, embed/, shorts/)
+  if (clean.startsWith("blob:") || clean.startsWith("data:")) {
+    if (uploadedKind === "video" || clean.startsWith("data:video")) {
+      return { kind: "video" as const, src: clean };
+    }
+    return { kind: "image" as const, src: clean };
+  }
+
   const ytMatch = clean.match(
     /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/
   );
   if (ytMatch) {
     const id = ytMatch[1];
+    const base = ["https://youtube.com", "embed", id].join("/");
     return {
       kind: "youtube" as const,
-      src: `https://youtube.com{id}?autoplay=1&mute=1&loop=1&playlist=${id}&controls=0&showinfo=0&rel=0&modestbranding=1&playsinline=1`,
+      src: `${base}?autoplay=1&mute=1&loop=1&playlist=${id}&controls=0&showinfo=0&rel=0&modestbranding=1&playsinline=1`,
     };
   }
 
-  // Vimeo links
   const vimeoMatch = clean.match(/vimeo\.com\/(?:video\/)?(\d+)/);
   if (vimeoMatch) {
     const id = vimeoMatch[1];
+    const base = ["https://vimeo.com", "video", id].join("/");
     return {
       kind: "vimeo" as const,
-      src: `https://vimeo.com{id}?background=1&autoplay=1&loop=1&muted=1`,
+      src: `${base}?background=1&autoplay=1&loop=1&muted=1`,
     };
   }
 
-  // Google Drive sharing link -> direct image stream
   if (clean.includes("google.com")) {
     const driveMatch = clean.match(/\/d\/([a-zA-Z0-9_-]+)/);
     if (driveMatch && driveMatch[1]) {
+      const base = ["https://google.com", "uc"].join("/");
       return {
         kind: "image" as const,
-        src: `https://google.com{driveMatch[1]}`,
+        src: `${base}?export=view&id=${driveMatch[1]}`,
       };
     }
   }
 
-  // Direct video files (.mp4, .webm, .ogg, .mov)
   const lowerPath = clean.split("?")[0].toLowerCase();
   if (
     lowerPath.endsWith(".mp4") ||
@@ -48,20 +57,21 @@ export function parseCustomMedia(url: string) {
     return { kind: "video" as const, src: clean };
   }
 
-  // Fallback: Image URL (.jpg, .png, .webp, .gif, Unsplash, Pexels, etc.)
   return { kind: "image" as const, src: clean };
 }
 
 export function MediaBg({
   url,
+  uploadedKind,
   overlayDarkness = 45,
   onImageError,
 }: {
   url: string;
+  uploadedKind?: "video" | "image" | "";
   overlayDarkness?: number;
   onImageError?: () => void;
 }) {
-  const media = parseCustomMedia(url);
+  const media = parseCustomMedia(url, uploadedKind);
   if (media.kind === "none") return null;
 
   return (
