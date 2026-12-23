@@ -31,20 +31,14 @@ const SLIDE_FONTS = [
 ];
 
 function BrandLogo({ size = 28 }: { size?: number }) {
-  const svgNs = ['http://w3.org', '2000', 'svg'].join('/');
   return (
-    <svg width={size} height={size} viewBox="0 0 36 36" fill="none" xmlns={svgNs}>
-      <defs>
-        <linearGradient id="wsGrad" x1="0" y1="0" x2="36" y2="36" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="var(--accent)" />
-          <stop offset="100%" stopColor="#60A5FA" />
-        </linearGradient>
-      </defs>
-      <rect width="36" height="36" rx="10" fill="url(#wsGrad)" />
-      <rect x="10" y="9" width="16" height="11" rx="2.5" fill="white" fillOpacity="0.35" />
-      <rect x="8" y="13" width="20" height="13" rx="3" fill="white" />
-      <path d="M18 16.2V22.8M15.2 19H20.8" stroke="var(--accent)" strokeWidth="2" strokeLinecap="round" />
-    </svg>
+    <img
+      src="./icon.png"
+      alt="WorshipSlides"
+      width={size}
+      height={size}
+      style={{ borderRadius: Math.round(size * 0.24), objectFit: 'cover', display: 'block' }}
+    />
   );
 }
 
