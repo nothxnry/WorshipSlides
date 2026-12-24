@@ -50,8 +50,10 @@ export default function App() {
   const [session, setSession] = useState<any>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [isSignUp, setIsSignUp] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [authMode, setAuthMode] = useState<'signin' | 'signup' | 'forgot' | 'recovery'>('signin');
   const [authError, setAuthError] = useState('');
+  const [authNotice, setAuthNotice] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
 
   const [activeTab, setActiveTab] = useState<'setlists' | 'songs'>('setlists');
@@ -124,13 +126,20 @@ export default function App() {
 
   useEffect(() => {
     supabase.auth.getSession().then((res: any) => setSession(res?.data?.session || null));
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_ev: any, s: any) => setSession(s));
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((ev: any, s: any) => {
+      setSession(s);
+      if (ev === 'PASSWORD_RECOVERY') {
+        setAuthMode('recovery');
+        setAuthError('');
+        setAuthNotice('Enter your new password below.');
+      }
+    });
     return () => subscription.unsubscribe();
   }, []);
 
   useEffect(() => {
-    if (session) fetchData();
-  }, [session]);
+    if (session && authMode !== 'recovery') fetchData();
+  }, [session, authMode]);
 
   useEffect(() => {
     if (!openMenuSongId && !openMenuSetlistId) return;
@@ -178,12 +187,48 @@ export default function App() {
   async function handleAuth(e: React.FormEvent) {
     e.preventDefault();
     setAuthError('');
+    setAuthNotice('');
     setAuthLoading(true);
-    const { error } = isSignUp
+
+    if (authMode === 'forgot') {
+      const redirectUrl = window.location.origin.startsWith('http')
+        ? window.location.origin
+        : undefined;
+      const { error } = await supabase.auth.resetPasswordForEmail(
+        email.trim(),
+        redirectUrl ? { redirectTo: redirectUrl } : undefined
+      );
+      setAuthLoading(false);
+      if (error) {
+        setAuthError(error.message);
+      } else {
+        setAuthNotice('Password reset link sent! Check your email inbox (and spam folder).');
+      }
+      return;
+    }
+
+    if (authMode === 'recovery') {
+      const { error } = await supabase.auth.updateUser({ password: newPassword });
+      setAuthLoading(false);
+      if (error) {
+        setAuthError(error.message);
+      } else {
+        setNewPassword('');
+        setAuthMode('signin');
+        setAuthNotice('Password updated! You are now signed in.');
+      }
+      return;
+    }
+
+    const { error } = authMode === 'signup'
       ? await supabase.auth.signUp({ email, password })
       : await supabase.auth.signInWithPassword({ email, password });
     setAuthLoading(false);
-    if (error) setAuthError(error.message);
+    if (error) {
+      setAuthError(error.message);
+    } else if (authMode === 'signup') {
+      setAuthNotice('Account created! Check your email to confirm if required.');
+    }
   }
 
   async function handleAddSong(e: React.FormEvent) {
@@ -461,7 +506,7 @@ export default function App() {
     );
   }
 
-  if (!session) {
+  if (!session || authMode === 'recovery') {
     return (
       <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.5rem', position: 'relative' }}>
         <button
@@ -478,10 +523,22 @@ export default function App() {
               <BrandLogo size={46} />
             </div>
             <h1 className="font-display" style={{ fontSize: '1.65rem', fontWeight: 700, color: 'var(--ink)' }}>
-              {isSignUp ? 'Create an account' : 'WorshipSlides'}
+              {authMode === 'recovery'
+                ? 'Set new password'
+                : authMode === 'forgot'
+                ? 'Reset password'
+                : authMode === 'signup'
+                ? 'Create an account'
+                : 'WorshipSlides'}
             </h1>
             <p style={{ fontSize: '0.875rem', color: 'var(--muted)', marginTop: '0.35rem' }}>
-              {isSignUp ? 'Set up your worship projection workspace' : 'Sign in to manage setlists and live slides'}
+              {authMode === 'recovery'
+                ? 'Choose a new password for your account'
+                : authMode === 'forgot'
+                ? 'Enter your email and we will send a reset link'
+                : authMode === 'signup'
+                ? 'Set up your worship projection workspace'
+                : 'Sign in to manage setlists and live slides'}
             </p>
           </div>
 
@@ -491,25 +548,84 @@ export default function App() {
             </div>
           )}
 
+          {authNotice && (
+            <div style={{ marginBottom: '1.25rem', padding: '0.75rem 1rem', borderRadius: '0.75rem', background: 'rgba(22,163,74,0.12)', border: '1px solid rgba(22,163,74,0.35)', color: '#16A34A', fontSize: '0.825rem' }}>
+              {authNotice}
+            </div>
+          )}
+
           <form onSubmit={handleAuth} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 500, color: 'var(--muted)', marginBottom: '0.35rem' }}>Email address</label>
-              <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@church.org" />
-            </div>
-            <div>
-              <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 500, color: 'var(--muted)', marginBottom: '0.35rem' }}>Password</label>
-              <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
-            </div>
+            {authMode === 'recovery' ? (
+              <div>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 500, color: 'var(--muted)', marginBottom: '0.35rem' }}>New Password</label>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="At least 6 characters"
+                />
+              </div>
+            ) : (
+              <>
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 500, color: 'var(--muted)', marginBottom: '0.35rem' }}>Email address</label>
+                  <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@church.org" />
+                </div>
+
+                {authMode !== 'forgot' && (
+                  <div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
+                      <label style={{ fontSize: '0.8rem', fontWeight: 500, color: 'var(--muted)' }}>Password</label>
+                      {authMode === 'signin' && (
+                        <button
+                          type="button"
+                          onClick={() => { setAuthMode('forgot'); setAuthError(''); setAuthNotice(''); }}
+                          style={{ fontSize: '0.75rem', color: 'var(--accent)', fontWeight: 600 }}
+                        >
+                          Forgot password?
+                        </button>
+                      )}
+                    </div>
+                    <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
+                  </div>
+                )}
+              </>
+            )}
+
             <button type="submit" disabled={authLoading} style={{ marginTop: '0.5rem', width: '100%', padding: '0.75rem', borderRadius: '0.8rem', background: 'var(--accent)', color: 'var(--accent-text)', fontWeight: 600, fontSize: '0.9rem' }}>
-              {authLoading ? 'Please wait...' : (isSignUp ? 'Create Account' : 'Sign In')}
+              {authLoading
+                ? 'Please wait...'
+                : authMode === 'recovery'
+                ? 'Update Password'
+                : authMode === 'forgot'
+                ? 'Send Reset Link'
+                : authMode === 'signup'
+                ? 'Create Account'
+                : 'Sign In'}
             </button>
           </form>
 
           <div style={{ marginTop: '1.5rem', paddingTop: '1.25rem', borderTop: '1px solid var(--border-outer)', textAlign: 'center' }}>
-            <button onClick={() => { setIsSignUp(!isSignUp); setAuthError(''); }} style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>
-              {isSignUp ? 'Already have an account? ' : "Don't have an account? "}
-              <span style={{ color: 'var(--accent)', fontWeight: 600 }}>{isSignUp ? 'Sign in' : 'Sign up'}</span>
-            </button>
+            {authMode === 'forgot' || authMode === 'recovery' ? (
+              <button
+                type="button"
+                onClick={() => { setAuthMode('signin'); setAuthError(''); setAuthNotice(''); }}
+                style={{ fontSize: '0.85rem', color: 'var(--accent)', fontWeight: 600 }}
+              >
+                Back to Sign in
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => { setAuthMode(authMode === 'signup' ? 'signin' : 'signup'); setAuthError(''); setAuthNotice(''); }}
+                style={{ fontSize: '0.85rem', color: 'var(--muted)' }}
+              >
+                {authMode === 'signup' ? 'Already have an account? ' : "Don't have an account? "}
+                <span style={{ color: 'var(--accent)', fontWeight: 600 }}>{authMode === 'signup' ? 'Sign in' : 'Sign up'}</span>
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -523,7 +639,6 @@ export default function App() {
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', color: 'var(--ink)' }}>
-      {/* Single-row top bar on both Desktop and Mobile */}
       <header className="liquid-glass" style={{ position: 'sticky', top: 0, zIndex: 20, borderTop: 'none', borderLeft: 'none', borderRight: 'none' }}>
         <div style={{
           maxWidth: '58rem',
