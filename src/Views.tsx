@@ -12,10 +12,10 @@ export function SetlistsView({
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.75rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '0.75rem' }}>
         <div>
-          <h1 className="font-display" style={{ fontSize: '1.65rem', fontWeight: 700 }}>Service Setlists</h1>
-          <p style={{ fontSize: '0.875rem', color: 'var(--muted)', marginTop: '0.2rem' }}>Select a service lineup or import a PowerPoint deck</p>
+          <h1 className="font-display" style={{ fontSize: '1.6rem', fontWeight: 700 }}>Service Setlists</h1>
+          <p style={{ fontSize: '0.85rem', color: 'var(--muted)', marginTop: '0.2rem' }}>Select a service lineup or import a PowerPoint deck</p>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -33,16 +33,16 @@ export function SetlistsView({
           <button
             onClick={() => pptxInputRef.current?.click()}
             className="liquid-pill"
-            style={{ padding: '0.6rem 0.95rem', borderRadius: '0.8rem', fontSize: '0.85rem', fontWeight: 600, color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}
+            style={{ padding: '0.55rem 0.9rem', borderRadius: '0.8rem', fontSize: '0.82rem', fontWeight: 600, color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}
           >
-            <Upload size={15} /> Import .pptx
+            <Upload size={14} /> Import .pptx
           </button>
 
           <button
             onClick={onNewSetlist}
-            style={{ padding: '0.6rem 1.05rem', borderRadius: '0.8rem', background: 'var(--accent)', color: 'var(--accent-text)', fontSize: '0.875rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.4rem' }}
+            style={{ padding: '0.55rem 1rem', borderRadius: '0.8rem', background: 'var(--accent)', color: 'var(--accent-text)', fontSize: '0.85rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.35rem' }}
           >
-            <Plus size={16} /> New Setlist
+            <Plus size={15} /> New Setlist
           </button>
         </div>
       </div>
@@ -53,7 +53,7 @@ export function SetlistsView({
           <p style={{ fontSize: '0.85rem', color: 'var(--muted)', marginTop: '0.3rem' }}>Create a setlist or click Import .pptx to load an existing PowerPoint presentation.</p>
         </div>
       ) : (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
           {setlists.map((item: any) => {
             const entries = item.song_ids || [];
             const itemNames = entries.map((entry: any) => {
@@ -81,108 +81,112 @@ export function SetlistsView({
                 className="liquid-glass"
                 style={{
                   position: 'relative', zIndex: isMenuOpen ? 30 : 1,
-                  padding: '1.15rem 1.35rem', borderRadius: '1.1rem',
-                  display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap'
+                  padding: '1.15rem 1.25rem', borderRadius: '1.1rem',
+                  display: 'flex', flexDirection: 'column', gap: '0.75rem'
                 }}
               >
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-                    <h2 style={{ fontWeight: 600, fontSize: '1.05rem', color: 'var(--ink)' }}>{item.title}</h2>
-                    <span className="liquid-pill" style={{ fontSize: '0.75rem', fontWeight: 500, color: 'var(--muted)', padding: '0.15rem 0.55rem', borderRadius: '0.45rem' }}>
-                      {entries.length} {entries.length === 1 ? 'item' : 'items'} • {totalSlides} slides
-                    </span>
-                  </div>
-                  <p style={{ fontSize: '0.825rem', color: 'var(--muted)', marginTop: '0.3rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    {itemNames.length > 0 ? itemNames.join('  •  ') : 'No items added yet'}
-                  </p>
-
-                  {entries.length > 0 && (
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginTop: '0.65rem' }}>
-                      {entries.map((entry: any, idx: number) => {
-                        const isCustom = entry && typeof entry === 'object' && entry.type === 'custom';
-                        const sId = entry && typeof entry === 'object' ? entry.id : entry;
-                        const label = isCustom
-                          ? (entry.heading || `Slide ${idx + 1}`)
-                          : (songs.find((s: any) => s.id === sId)?.title || `Song ${idx + 1}`);
-                        const currentBgId = entry && typeof entry === 'object' ? (entry.bgId || '') : '';
-
-                        return (
-                          <div
-                            key={idx}
-                            className="liquid-pill"
-                            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.2rem 0.5rem', borderRadius: '0.5rem', fontSize: '0.75rem' }}
-                          >
-                            <span style={{ fontWeight: 500, color: 'var(--ink)', maxWidth: '130px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                              {label}
-                            </span>
-                            <select
-                              value={currentBgId}
-                              onClick={(e) => e.stopPropagation()}
-                              onChange={(e) => onChangeSetlistItemBg(item, idx, e.target.value)}
-                              style={{ width: 'auto', padding: '0.15rem 0.35rem', fontSize: '0.72rem', borderRadius: '0.35rem', border: '1px solid var(--border-outer)', background: 'var(--surface-solid)', color: 'var(--ink)' }}
-                            >
-                              <option value="">Theme: {hasValidCustomMedia ? 'Custom' : selectedBg.name}</option>
-                              {presets.map((p: any) => (
-                                <option key={p.id} value={p.id}>{p.name}</option>
-                              ))}
-                            </select>
-                          </div>
-                        );
-                      })}
+                {/* Clean Top Row: Title & Meta on Left, Present + Menu on Right (Never overlaps on mobile) */}
+                <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '0.75rem' }}>
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <h2 style={{ fontWeight: 700, fontSize: '1.05rem', color: 'var(--ink)' }}>{item.title}</h2>
+                      <span className="liquid-pill" style={{ fontSize: '0.72rem', fontWeight: 500, color: 'var(--muted)', padding: '0.15rem 0.5rem', borderRadius: '0.45rem' }}>
+                        {entries.length} {entries.length === 1 ? 'item' : 'items'} • {totalSlides} slides
+                      </span>
                     </div>
-                  )}
-                </div>
+                    <p style={{ fontSize: '0.8rem', color: 'var(--muted)', marginTop: '0.3rem', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {itemNames.length > 0 ? itemNames.join('  •  ') : 'No items added yet'}
+                    </p>
+                  </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <button
-                    onClick={() => onPresentSetlist(item)}
-                    style={{ padding: '0.55rem 1.05rem', borderRadius: '0.75rem', background: 'var(--accent)', color: 'var(--accent-text)', fontSize: '0.85rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.4rem' }}
-                  >
-                    <Play size={14} fill="currentColor" /> Present
-                  </button>
-
-                  <div style={{ position: 'relative' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexShrink: 0 }}>
                     <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setOpenMenuSongId(null);
-                        setOpenMenuSetlistId(isMenuOpen ? null : item.id);
-                      }}
-                      style={{ padding: '0.5rem', borderRadius: '0.65rem', color: 'var(--muted)', display: 'flex' }}
+                      onClick={() => onPresentSetlist(item)}
+                      style={{ padding: '0.5rem 0.95rem', borderRadius: '0.75rem', background: 'var(--accent)', color: 'var(--accent-text)', fontSize: '0.82rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.35rem', whiteSpace: 'nowrap' }}
                     >
-                      <MoreVertical size={17} />
+                      <Play size={13} fill="currentColor" /> Present
                     </button>
 
-                    {isMenuOpen && (
-                      <div
-                        onClick={(e) => e.stopPropagation()}
-                        className="liquid-modal"
-                        style={{ position: 'absolute', right: 0, top: '2.4rem', zIndex: 40, width: '175px', borderRadius: '0.85rem', padding: '0.35rem' }}
+                    <div style={{ position: 'relative' }}>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setOpenMenuSongId(null);
+                          setOpenMenuSetlistId(isMenuOpen ? null : item.id);
+                        }}
+                        style={{ padding: '0.45rem', borderRadius: '0.65rem', color: 'var(--muted)', display: 'flex' }}
                       >
-                        <button
-                          onClick={() => { setOpenMenuSetlistId(null); onEditSetlist(item); }}
-                          style={{ width: '100%', padding: '0.55rem 0.75rem', borderRadius: '0.6rem', fontSize: '0.825rem', fontWeight: 500, color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}
+                        <MoreVertical size={17} />
+                      </button>
+
+                      {isMenuOpen && (
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className="liquid-modal"
+                          style={{ position: 'absolute', right: 0, top: '2.3rem', zIndex: 40, width: '175px', borderRadius: '0.85rem', padding: '0.35rem' }}
                         >
-                          <Edit2 size={14} /> Rename / Edit
-                        </button>
-                        {onExportSetlistPptx && (
                           <button
-                            onClick={() => { setOpenMenuSetlistId(null); onExportSetlistPptx(item); }}
+                            onClick={() => { setOpenMenuSetlistId(null); onEditSetlist(item); }}
                             style={{ width: '100%', padding: '0.55rem 0.75rem', borderRadius: '0.6rem', fontSize: '0.825rem', fontWeight: 500, color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}
                           >
-                            <Download size={14} /> Export .pptx
+                            <Edit2 size={14} /> Rename / Edit
                           </button>
-                        )}
-                        <button
-                          onClick={() => { setOpenMenuSetlistId(null); onDeleteSetlist(item.id); }}
-                          style={{ width: '100%', padding: '0.55rem 0.75rem', borderRadius: '0.6rem', fontSize: '0.825rem', fontWeight: 500, color: '#EF4444', display: 'flex', alignItems: 'center', gap: '0.5rem' }}
-                        >
-                          <Trash2 size={14} /> Delete
-                        </button>
-                      </div>
-                    )}
+                          {onExportSetlistPptx && (
+                            <button
+                              onClick={() => { setOpenMenuSetlistId(null); onExportSetlistPptx(item); }}
+                              style={{ width: '100%', padding: '0.55rem 0.75rem', borderRadius: '0.6rem', fontSize: '0.825rem', fontWeight: 500, color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}
+                            >
+                              <Download size={14} /> Export .pptx
+                            </button>
+                          )}
+                          <button
+                            onClick={() => { setOpenMenuSetlistId(null); onDeleteSetlist(item.id); }}
+                            style={{ width: '100%', padding: '0.55rem 0.75rem', borderRadius: '0.6rem', fontSize: '0.825rem', fontWeight: 500, color: '#EF4444', display: 'flex', alignItems: 'center', gap: '0.5rem' }}
+                          >
+                            <Trash2 size={14} /> Delete
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
+
+                {/* Clean Bottom Row: Per-Song Theme Selectors */}
+                {entries.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', paddingTop: '0.55rem', borderTop: '1px solid var(--border-outer)' }}>
+                    {entries.map((entry: any, idx: number) => {
+                      const isCustom = entry && typeof entry === 'object' && entry.type === 'custom';
+                      const sId = entry && typeof entry === 'object' ? entry.id : entry;
+                      const label = isCustom
+                        ? (entry.heading || `Slide ${idx + 1}`)
+                        : (songs.find((s: any) => s.id === sId)?.title || `Song ${idx + 1}`);
+                      const currentBgId = entry && typeof entry === 'object' ? (entry.bgId || '') : '';
+
+                      return (
+                        <div
+                          key={idx}
+                          className="liquid-pill"
+                          style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.45rem', padding: '0.28rem 0.55rem', borderRadius: '0.55rem', fontSize: '0.75rem', maxWidth: '100%' }}
+                        >
+                          <span style={{ fontWeight: 500, color: 'var(--ink)', maxWidth: '140px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {label}
+                          </span>
+                          <select
+                            value={currentBgId}
+                            onClick={(e) => e.stopPropagation()}
+                            onChange={(e) => onChangeSetlistItemBg(item, idx, e.target.value)}
+                            style={{ width: 'auto', padding: '0.18rem 0.4rem', fontSize: '0.72rem', borderRadius: '0.4rem', border: '1px solid var(--border-outer)', background: 'var(--surface-solid)', color: 'var(--ink)' }}
+                          >
+                            <option value="">Theme: {hasValidCustomMedia ? 'Custom' : selectedBg.name}</option>
+                            {presets.map((p: any) => (
+                              <option key={p.id} value={p.id}>{p.name}</option>
+                            ))}
+                          </select>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             );
           })}
@@ -205,8 +209,8 @@ export function SongsView({
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '0.75rem' }}>
         <div>
-          <h1 className="font-display" style={{ fontSize: '1.65rem', fontWeight: 700 }}>Song Library</h1>
-          <p style={{ fontSize: '0.875rem', color: 'var(--muted)', marginTop: '0.2rem' }}>Click Present on any song, import a .pptx, or export as PowerPoint</p>
+          <h1 className="font-display" style={{ fontSize: '1.6rem', fontWeight: 700 }}>Song Library</h1>
+          <p style={{ fontSize: '0.85rem', color: 'var(--muted)', marginTop: '0.2rem' }}>Present any song, import a .pptx, or export as PowerPoint</p>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -224,16 +228,16 @@ export function SongsView({
           <button
             onClick={() => songPptxRef.current?.click()}
             className="liquid-pill"
-            style={{ padding: '0.6rem 0.95rem', borderRadius: '0.8rem', fontSize: '0.85rem', fontWeight: 600, color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}
+            style={{ padding: '0.55rem 0.9rem', borderRadius: '0.8rem', fontSize: '0.82rem', fontWeight: 600, color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}
           >
-            <Upload size={15} /> Import .pptx
+            <Upload size={14} /> Import .pptx
           </button>
 
           <button
             onClick={onNewSong}
-            style={{ padding: '0.6rem 1.05rem', borderRadius: '0.8rem', background: 'var(--accent)', color: 'var(--accent-text)', fontSize: '0.875rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.4rem' }}
+            style={{ padding: '0.55rem 1rem', borderRadius: '0.8rem', background: 'var(--accent)', color: 'var(--accent-text)', fontSize: '0.85rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.35rem' }}
           >
-            <Plus size={16} /> New Song
+            <Plus size={15} /> New Song
           </button>
         </div>
       </div>
@@ -261,12 +265,12 @@ export function SongsView({
               className="liquid-glass"
               style={{
                 position: 'relative', zIndex: isMenuOpen ? 30 : 1,
-                padding: '1rem 1.25rem', borderRadius: '1rem',
-                display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap'
+                padding: '1rem 1.2rem', borderRadius: '1rem',
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap'
               }}
             >
-              <div>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem' }}>
+              <div style={{ minWidth: 0, flex: '1 1 180px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
                   <h3 style={{ fontWeight: 600, fontSize: '0.975rem', color: 'var(--ink)' }}>{song.title}</h3>
                   {song.key && (
                     <span className="liquid-pill" style={{ fontSize: '0.72rem', fontWeight: 600, padding: '0.1rem 0.5rem', borderRadius: '0.4rem', color: 'var(--muted)' }}>
@@ -279,12 +283,12 @@ export function SongsView({
                 </p>
               </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
                 {onChangeSongBg && (
                   <select
                     value={assignedBgId}
                     onChange={(e) => onChangeSongBg(song.id, e.target.value)}
-                    style={{ width: 'auto', padding: '0.42rem 0.65rem', fontSize: '0.78rem', borderRadius: '0.65rem', border: '1px solid var(--border-outer)', background: 'var(--surface-solid)', color: 'var(--ink)' }}
+                    style={{ width: 'auto', padding: '0.42rem 0.6rem', fontSize: '0.75rem', borderRadius: '0.65rem', border: '1px solid var(--border-outer)', background: 'var(--surface-solid)', color: 'var(--ink)' }}
                   >
                     <option value="">Default ({selectedBg?.name || 'Theme'})</option>
                     {presets.map((p: any) => (
@@ -296,7 +300,7 @@ export function SongsView({
                 <button
                   onClick={() => onPresentSong(song)}
                   className="liquid-pill"
-                  style={{ padding: '0.45rem 0.95rem', borderRadius: '0.7rem', color: 'var(--accent)', fontSize: '0.825rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.35rem' }}
+                  style={{ padding: '0.45rem 0.9rem', borderRadius: '0.7rem', color: 'var(--accent)', fontSize: '0.82rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.35rem', whiteSpace: 'nowrap' }}
                 >
                   <Play size={13} fill="currentColor" /> Present
                 </button>
