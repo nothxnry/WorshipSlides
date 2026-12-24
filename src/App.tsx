@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import './styles.css';
 // @ts-ignore
 import { supabase } from './supabase';
+// @ts-ignore
+import appIconUrl from '../icon.png';
 import { SettingsModal, SongModal, SetlistModal, formatLyricsForSlides } from './AppModals';
 import { SetlistsView, SongsView } from './Views';
 import { Presenter } from './Presenter';
@@ -33,17 +35,18 @@ const SLIDE_FONTS = [
 function BrandLogo({ size = 28 }: { size?: number }) {
   return (
     <img
-      src="./icon.png"
-      alt="WorshipSlides"
+      src={appIconUrl}
+      alt=""
       width={size}
       height={size}
-      style={{ borderRadius: Math.round(size * 0.24), objectFit: 'cover', display: 'block' }}
+      style={{ borderRadius: Math.round(size * 0.24), objectFit: 'cover', display: 'block', flexShrink: 0 }}
     />
   );
 }
 
 export default function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [isMobile, setIsMobile] = useState<boolean>(() => window.innerWidth < 680);
   const [session, setSession] = useState<any>(null);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -104,6 +107,12 @@ export default function App() {
 
   const [presentingSlides, setPresentingSlides] = useState<any[] | null>(null);
   const [currentSlideIdx, setCurrentSlideIdx] = useState(0);
+
+  useEffect(() => {
+    const onResize = () => setIsMobile(window.innerWidth < 680);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -514,66 +523,103 @@ export default function App() {
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', color: 'var(--ink)' }}>
+      {/* Single-row top bar on both Desktop and Mobile */}
       <header className="liquid-glass" style={{ position: 'sticky', top: 0, zIndex: 20, borderTop: 'none', borderLeft: 'none', borderRight: 'none' }}>
-        <div style={{ maxWidth: '58rem', margin: '0 auto', padding: '0.85rem 1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-              <BrandLogo size={28} />
-              <span className="font-display" style={{ fontSize: '1.2rem', fontWeight: 700 }}>WorshipSlides</span>
+        <div style={{
+          maxWidth: '58rem',
+          margin: '0 auto',
+          padding: isMobile ? '0.65rem 0.85rem' : '0.85rem 1.5rem',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'nowrap',
+          gap: isMobile ? '0.45rem' : '0.75rem'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '0.65rem' : '1.25rem', minWidth: 0 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexShrink: 0 }}>
+              <BrandLogo size={isMobile ? 26 : 28} />
+              {!isMobile && (
+                <span className="font-display" style={{ fontSize: '1.2rem', fontWeight: 700 }}>WorshipSlides</span>
+              )}
             </div>
 
-            <nav className="liquid-pill" style={{ display: 'flex', padding: '0.25rem', borderRadius: '0.8rem', gap: '0.25rem' }}>
+            <nav className="liquid-pill" style={{ display: 'flex', padding: '0.2rem', borderRadius: '0.75rem', gap: '0.15rem', flexShrink: 0 }}>
               <button
                 onClick={() => setActiveTab('setlists')}
                 style={{
-                  padding: '0.4rem 0.9rem', borderRadius: '0.6rem', fontSize: '0.85rem', fontWeight: 500,
-                  display: 'flex', alignItems: 'center', gap: '0.4rem',
+                  padding: isMobile ? '0.35rem 0.65rem' : '0.4rem 0.9rem',
+                  borderRadius: '0.55rem',
+                  fontSize: isMobile ? '0.78rem' : '0.85rem',
+                  fontWeight: 600,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.35rem',
+                  whiteSpace: 'nowrap',
                   background: activeTab === 'setlists' ? 'var(--surface-solid)' : 'transparent',
                   color: activeTab === 'setlists' ? 'var(--ink)' : 'var(--muted)',
                   boxShadow: activeTab === 'setlists' ? '0 2px 6px rgba(0,0,0,0.06)' : 'none'
                 }}
               >
-                <ListMusic size={15} /> Setlists
+                <ListMusic size={14} /> Setlists
               </button>
               <button
                 onClick={() => setActiveTab('songs')}
                 style={{
-                  padding: '0.4rem 0.9rem', borderRadius: '0.6rem', fontSize: '0.85rem', fontWeight: 500,
-                  display: 'flex', alignItems: 'center', gap: '0.4rem',
+                  padding: isMobile ? '0.35rem 0.65rem' : '0.4rem 0.9rem',
+                  borderRadius: '0.55rem',
+                  fontSize: isMobile ? '0.78rem' : '0.85rem',
+                  fontWeight: 600,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.35rem',
+                  whiteSpace: 'nowrap',
                   background: activeTab === 'songs' ? 'var(--surface-solid)' : 'transparent',
                   color: activeTab === 'songs' ? 'var(--ink)' : 'var(--muted)',
                   boxShadow: activeTab === 'songs' ? '0 2px 6px rgba(0,0,0,0.06)' : 'none'
                 }}
               >
-                <Music size={15} /> Songs ({songs.length})
+                <Music size={14} /> Songs ({songs.length})
               </button>
             </nav>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            {!recordHistory && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '0.35rem' : '0.5rem', flexShrink: 0 }}>
+            {!recordHistory && !isMobile && (
               <button
                 onClick={() => setRecordHistory(true)}
                 title="Click to resume logging projected songs"
-                style={{ padding: '0.35rem 0.7rem', borderRadius: '999px', fontSize: '0.72rem', fontWeight: 700, background: 'rgba(245,158,11,0.16)', color: '#D97706', border: '1px solid rgba(245,158,11,0.35)' }}
+                style={{ padding: '0.35rem 0.7rem', borderRadius: '999px', fontSize: '0.72rem', fontWeight: 700, background: 'rgba(245,158,11,0.16)', color: '#D97706', border: '1px solid rgba(245,158,11,0.35)', whiteSpace: 'nowrap' }}
               >
-                Practice Mode (History Off)
+                Practice Mode
               </button>
             )}
-            <button onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} className="liquid-pill" style={{ padding: '0.5rem', borderRadius: '0.7rem', color: 'var(--ink)', display: 'flex' }}>
-              {theme === 'light' ? <Moon size={16} /> : <Sun size={16} />}
+            <button onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} className="liquid-pill" style={{ padding: '0.45rem', borderRadius: '0.65rem', color: 'var(--ink)', display: 'flex' }}>
+              {theme === 'light' ? <Moon size={15} /> : <Sun size={15} />}
             </button>
-            <button onClick={() => setShowSettings(true)} className="liquid-pill" style={{ padding: '0.5rem 0.9rem', borderRadius: '0.7rem', fontSize: '0.85rem', fontWeight: 500, color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              <Settings size={15} /> Settings
+            <button
+              onClick={() => setShowSettings(true)}
+              className="liquid-pill"
+              style={{
+                padding: isMobile ? '0.45rem' : '0.5rem 0.85rem',
+                borderRadius: '0.65rem',
+                fontSize: '0.82rem',
+                fontWeight: 600,
+                color: 'var(--ink)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.35rem'
+              }}
+            >
+              <Settings size={15} /> {!isMobile && 'Settings'}
             </button>
-            <button onClick={() => supabase.auth.signOut()} style={{ padding: '0.5rem', borderRadius: '0.7rem', color: 'var(--muted)', display: 'flex' }}>
-              <LogOut size={17} />
+            <button onClick={() => supabase.auth.signOut()} style={{ padding: '0.45rem', borderRadius: '0.65rem', color: 'var(--muted)', display: 'flex' }}>
+              <LogOut size={16} />
             </button>
           </div>
         </div>
       </header>
 
-      <main style={{ flex: 1, maxWidth: '58rem', width: '100%', margin: '0 auto', padding: '2.5rem 1.5rem' }}>
+      <main style={{ flex: 1, maxWidth: '58rem', width: '100%', margin: '0 auto', padding: isMobile ? '1.5rem 1rem' : '2.5rem 1.5rem' }}>
         {activeTab === 'setlists' ? (
           <SetlistsView
             setlists={setlists}
