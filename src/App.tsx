@@ -12,6 +12,8 @@ import { logProjectedSongs, getSongLicenses, setSongLicense } from './historyHel
 import { parsePptxFile, downloadAsPptx } from './pptxHelper';
 import { Music, ListMusic, Settings, LogOut, Sun, Moon } from 'lucide-react';
 
+const RELEASES_PAGE_URL = ['https://github.com', 'nothxnry', 'WorshipSlides-Releases', 'releases'].join('/');
+
 const PRESET_BACKGROUNDS = [
   { id: 'rain', name: 'Raindrops on Glass', type: 'video', url: '', isLight: false },
   { id: 'clouds', name: 'Drifting Clouds', type: 'video', url: '', isLight: false },
@@ -507,6 +509,8 @@ export default function App() {
   }
 
   if (!session || authMode === 'recovery') {
+    const isWebBrowser = !window.location.protocol.startsWith('file');
+
     return (
       <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.5rem', position: 'relative' }}>
         <button
@@ -627,6 +631,34 @@ export default function App() {
               </button>
             )}
           </div>
+
+          {isWebBrowser && (
+            <div style={{ marginTop: '1.1rem', paddingTop: '1rem', borderTop: '1px solid var(--border-outer)', textAlign: 'center' }}>
+              <div style={{ fontSize: '0.74rem', color: 'var(--muted)', marginBottom: '0.5rem' }}>
+                Download Desktop App
+              </div>
+              <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center' }}>
+                <a
+                  href={RELEASES_PAGE_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="liquid-pill"
+                  style={{ flex: 1, padding: '0.45rem 0.65rem', borderRadius: '0.65rem', fontSize: '0.78rem', fontWeight: 600, color: 'var(--ink)', textDecoration: 'none', textAlign: 'center' }}
+                >
+                  Windows (.exe)
+                </a>
+                <a
+                  href={RELEASES_PAGE_URL}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="liquid-pill"
+                  style={{ flex: 1, padding: '0.45rem 0.65rem', borderRadius: '0.65rem', fontSize: '0.78rem', fontWeight: 600, color: 'var(--ink)', textDecoration: 'none', textAlign: 'center' }}
+                >
+                  macOS (.dmg)
+                </a>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     );
