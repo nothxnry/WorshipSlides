@@ -86,6 +86,11 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true
-    }
-  }
-}
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "nothxnry",
+        "repo": "WorshipSlides-Releases"
+      }
+    ]
