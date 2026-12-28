@@ -1,8 +1,9 @@
-name: Build Desktop Installers
+name: Build and Publish Desktop Installers
 
 on:
   push:
-    branches: [ main, master ]
+    tags:
+      - 'v*'
   workflow_dispatch:
 
 jobs:
@@ -15,10 +16,14 @@ jobs:
           node-version: 20
       - run: npm install
       - run: npm run dist:win
-      - uses: actions/upload-artifact@v4
+      - uses: softprops/action-gh-release@v2
         with:
-          name: WorshipSlides-Windows-Installer
-          path: dist/*.exe
+          repository: nothxnry/WorshipSlides-Releases
+          token: ${{ secrets.PUBLIC_RELEASE_TOKEN }}
+          tag_name: ${{ github.ref_name == 'main' && 'v1.0.0' || github.ref_name }}
+          files: |
+            dist/*.exe
+            dist/latest.yml
 
   build-mac:
     runs-on: macos-latest
@@ -29,10 +34,15 @@ jobs:
           node-version: 20
       - run: npm install
       - run: npm run dist:mac
-      - uses: actions/upload-artifact@v4
+      - uses: softprops/action-gh-release@v2
         with:
-          name: WorshipSlides-macOS-Installer
-          path: dist/*.dmg
+          repository: nothxnry/WorshipSlides-Releases
+          token: ${{ secrets.PUBLIC_RELEASE_TOKEN }}
+          tag_name: ${{ github.ref_name == 'main' && 'v1.0.0' || github.ref_name }}
+          files: |
+            dist/*.dmg
+            dist/*.zip
+            dist/latest-mac.yml
 
   build-linux:
     runs-on: ubuntu-latest
@@ -43,9 +53,12 @@ jobs:
           node-version: 20
       - run: npm install
       - run: npm run dist:linux
-      - uses: actions/upload-artifact@v4
+      - uses: softprops/action-gh-release@v2
         with:
-          name: WorshipSlides-Linux-Installer
-          path: |
+          repository: nothxnry/WorshipSlides-Releases
+          token: ${{ secrets.PUBLIC_RELEASE_TOKEN }}
+          tag_name: ${{ github.ref_name == 'main' && 'v1.0.0' || github.ref_name }}
+          files: |
             dist/*.AppImage
             dist/*.deb
+            dist/latest-linux.yml
