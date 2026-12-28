@@ -48,7 +48,9 @@ jobs:
           tag_name: v${{ steps.pkg.outputs.version }}
           files: |
             dist/*.dmg
+            dist/*.zip
             dist/latest-mac.yml
+
 
   build-linux:
     runs-on: ubuntu-latest
