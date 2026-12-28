@@ -87,11 +87,11 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true
     },
-    "publish": [
+        "publish": [
       {
         "provider": "github",
         "owner": "nothxnry",
-        "repo": "WorshipSlides-Releases"
+        "repo": "WorshipSlides-Public"
       }
     ]
   }
