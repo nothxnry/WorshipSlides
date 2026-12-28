@@ -10,9 +10,11 @@ import { Presenter } from './Presenter';
 import { parseCustomMedia } from './mediaHelper';
 import { logProjectedSongs, getSongLicenses, setSongLicense } from './historyHelper';
 import { parsePptxFile, downloadAsPptx } from './pptxHelper';
-import { Music, ListMusic, Settings, LogOut, Sun, Moon } from 'lucide-react';
+import { Music, ListMusic, Settings, LogOut, Sun, Moon, Download } from 'lucide-react';
 
-const RELEASES_PAGE_URL = ['https://github.com', 'nothxnry', 'WorshipSlides-Releases', 'releases'].join('/');
+const CURRENT_APP_VERSION = '1.0.0';
+const RELEASES_PAGE_URL = 'https://github.com';
+const RELEASES_API_URL = 'https://github.com';
 
 const PRESET_BACKGROUNDS = [
   { id: 'rain', name: 'Raindrops on Glass', type: 'video', url: '', isLight: false },
@@ -57,6 +59,20 @@ export default function App() {
   const [authError, setAuthError] = useState('');
   const [authNotice, setAuthNotice] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
+
+  const [releaseInfo, setReleaseInfo] = useState<{
+    winUrl: string;
+    macUrl: string;
+    linuxUrl: string;
+    latestVersion: string;
+    hasUpdate: boolean;
+  }>({
+    winUrl: RELEASES_PAGE_URL,
+    macUrl: RELEASES_PAGE_URL,
+    linuxUrl: RELEASES_PAGE_URL,
+    latestVersion: '',
+    hasUpdate: false,
+  });
 
   const [activeTab, setActiveTab] = useState<'setlists' | 'songs'>('setlists');
 
@@ -111,6 +127,29 @@ export default function App() {
 
   const [presentingSlides, setPresentingSlides] = useState<any[] | null>(null);
   const [currentSlideIdx, setCurrentSlideIdx] = useState(0);
+
+  useEffect(() => {
+    fetch(RELEASES_API_URL)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!data || !Array.isArray(data.assets)) return;
+        const assets: { name: string; browser_download_url: string }[] = data.assets;
+        const latestVersion = (data.tag_name || '').replace(/^v/, '');
+        const pageFallback = data.html_url || RELEASES_PAGE_URL;
+
+        setReleaseInfo({
+          winUrl: assets.find((a) => a.name.endsWith('.exe'))?.browser_download_url || pageFallback,
+          macUrl: assets.find((a) => a.name.endsWith('.dmg'))?.browser_download_url || pageFallback,
+          linuxUrl:
+            assets.find((a) => a.name.endsWith('.AppImage'))?.browser_download_url ||
+            assets.find((a) => a.name.endsWith('.deb'))?.browser_download_url ||
+            pageFallback,
+          latestVersion,
+          hasUpdate: Boolean(latestVersion && latestVersion !== CURRENT_APP_VERSION),
+        });
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const onResize = () => setIsMobile(window.innerWidth < 680);
@@ -637,24 +676,33 @@ export default function App() {
               <div style={{ fontSize: '0.74rem', color: 'var(--muted)', marginBottom: '0.5rem' }}>
                 Download Desktop App
               </div>
-              <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', justifyContent: 'center' }}>
                 <a
-                  href={RELEASES_PAGE_URL}
+                  href={releaseInfo.winUrl}
                   target="_blank"
                   rel="noreferrer"
                   className="liquid-pill"
-                  style={{ flex: 1, padding: '0.45rem 0.65rem', borderRadius: '0.65rem', fontSize: '0.78rem', fontWeight: 600, color: 'var(--ink)', textDecoration: 'none', textAlign: 'center' }}
+                  style={{ flex: '1 1 30%', padding: '0.45rem 0.55rem', borderRadius: '0.65rem', fontSize: '0.75rem', fontWeight: 600, color: 'var(--ink)', textDecoration: 'none', textAlign: 'center', whiteSpace: 'nowrap' }}
                 >
                   Windows (.exe)
                 </a>
                 <a
-                  href={RELEASES_PAGE_URL}
+                  href={releaseInfo.macUrl}
                   target="_blank"
                   rel="noreferrer"
                   className="liquid-pill"
-                  style={{ flex: 1, padding: '0.45rem 0.65rem', borderRadius: '0.65rem', fontSize: '0.78rem', fontWeight: 600, color: 'var(--ink)', textDecoration: 'none', textAlign: 'center' }}
+                  style={{ flex: '1 1 30%', padding: '0.45rem 0.55rem', borderRadius: '0.65rem', fontSize: '0.75rem', fontWeight: 600, color: 'var(--ink)', textDecoration: 'none', textAlign: 'center', whiteSpace: 'nowrap' }}
                 >
                   macOS (.dmg)
+                </a>
+                <a
+                  href={releaseInfo.linuxUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="liquid-pill"
+                  style={{ flex: '1 1 30%', padding: '0.45rem 0.55rem', borderRadius: '0.65rem', fontSize: '0.75rem', fontWeight: 600, color: 'var(--ink)', textDecoration: 'none', textAlign: 'center', whiteSpace: 'nowrap' }}
+                >
+                  Linux (.AppImage)
                 </a>
               </div>
             </div>
@@ -668,6 +716,15 @@ export default function App() {
     (s.title || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
     (s.artist || '').toLowerCase().includes(searchQuery.toLowerCase())
   );
+
+  const isDesktopApp = window.location.protocol.startsWith('file');
+  const getPlatformUpdateUrl = () => {
+    const ua = navigator.userAgent.toLowerCase();
+    if (ua.includes('win')) return releaseInfo.winUrl;
+    if (ua.includes('mac')) return releaseInfo.macUrl;
+    if (ua.includes('linux')) return releaseInfo.linuxUrl;
+    return RELEASES_PAGE_URL;
+  };
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', color: 'var(--ink)' }}>
@@ -731,6 +788,30 @@ export default function App() {
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '0.35rem' : '0.5rem', flexShrink: 0 }}>
+            {isDesktopApp && releaseInfo.hasUpdate && (
+              <a
+                href={getPlatformUpdateUrl()}
+                target="_blank"
+                rel="noreferrer"
+                title={`Download WorshipSlides v${releaseInfo.latestVersion}`}
+                style={{
+                  padding: isMobile ? '0.35rem 0.55rem' : '0.38rem 0.75rem',
+                  borderRadius: '999px',
+                  fontSize: '0.74rem',
+                  fontWeight: 700,
+                  background: 'var(--accent)',
+                  color: 'var(--accent-text)',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.3rem',
+                  textDecoration: 'none',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <Download size={13} />
+                {isMobile ? `v${releaseInfo.latestVersion}` : `Update v${releaseInfo.latestVersion}`}
+              </a>
+            )}
             {!recordHistory && !isMobile && (
               <button
                 onClick={() => setRecordHistory(true)}
