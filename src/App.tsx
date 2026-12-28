@@ -11,8 +11,11 @@ import { parseCustomMedia } from './mediaHelper';
 import { logProjectedSongs, getSongLicenses, setSongLicense } from './historyHelper';
 import { parsePptxFile, downloadAsPptx } from './pptxHelper';
 import { Music, ListMusic, Settings, LogOut, Sun, Moon, Download } from 'lucide-react';
+import { Music, ListMusic, Settings, LogOut, Sun, Moon, Download } from 'lucide-react';
+// @ts-ignore
+import pkg from '../package.json';
 
-const CURRENT_APP_VERSION = '1.0.0';
+const CURRENT_APP_VERSION = pkg.version;
 const RELEASES_PAGE_URL = 'https://github.com';
 const RELEASES_API_URL = 'https://github.com';
 
