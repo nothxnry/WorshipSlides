@@ -14,7 +14,7 @@
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",
-     "electron-updater": "^6.3.9",
+    "electron-updater": "^6.3.9",
     "lucide-react": "^0.441.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
@@ -62,7 +62,7 @@
         }
       ]
     },
-       "linux": {
+    "linux": {
       "icon": "icon.png",
       "category": "AudioVideo",
       "maintainer": "WorshipSlides <support@worshipslides.app>",
@@ -94,3 +94,5 @@
         "repo": "WorshipSlides-Releases"
       }
     ]
+  }
+}
