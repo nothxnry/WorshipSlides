@@ -21,7 +21,7 @@ jobs:
       - run: npm run dist:win
       - uses: softprops/action-gh-release@v2
         with:
-          repository: nothxnry/WorshipSlides-Releases
+          repository: nothxnry/WorshipSlides-Public
           token: ${{ secrets.PUBLIC_RELEASE_TOKEN }}
           tag_name: v${{ steps.pkg.outputs.version }}
           files: |
@@ -43,7 +43,7 @@ jobs:
       - run: npm run dist:mac
       - uses: softprops/action-gh-release@v2
         with:
-          repository: nothxnry/WorshipSlides-Releases
+          repository: nothxnry/WorshipSlides-Public
           token: ${{ secrets.PUBLIC_RELEASE_TOKEN }}
           tag_name: v${{ steps.pkg.outputs.version }}
           files: |
@@ -65,7 +65,7 @@ jobs:
       - run: npm run dist:linux
       - uses: softprops/action-gh-release@v2
         with:
-          repository: nothxnry/WorshipSlides-Releases
+          repository: nothxnry/WorshipSlides-Public
           token: ${{ secrets.PUBLIC_RELEASE_TOKEN }}
           tag_name: v${{ steps.pkg.outputs.version }}
           files: |
