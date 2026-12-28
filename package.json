@@ -9,7 +9,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "dist:win": "npm run build && electron-builder --win nsis --publish never",
-    "dist:mac": "npm run build && electron-builder --mac dmg --publish never",
+    "dist:mac": "npm run build && electron-builder --mac dmg zip --publish never",
     "dist:linux": "npm run build && electron-builder --linux AppImage deb --publish never"
   },
   "dependencies": {
@@ -50,7 +50,7 @@
         }
       ]
     },
-    "mac": {
+     "mac": {
       "icon": "icon.png",
       "category": "public.app-category.utilities",
       "target": [
@@ -59,9 +59,16 @@
           "arch": [
             "universal"
           ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "universal"
+          ]
         }
       ]
     },
+
     "linux": {
       "icon": "icon.png",
       "category": "AudioVideo",
