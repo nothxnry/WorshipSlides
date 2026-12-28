@@ -61,6 +61,25 @@
         }
       ]
     },
+       "linux": {
+      "icon": "icon.png",
+      "category": "AudioVideo",
+      "maintainer": "WorshipSlides <support@worshipslides.app>",
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
