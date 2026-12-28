@@ -3,8 +3,6 @@ name: Build and Publish Desktop Installers
 on:
   push:
     branches: [ main, master ]
-    tags:
-      - 'v*'
   workflow_dispatch:
 
 jobs:
@@ -15,13 +13,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Get version from package.json
+        id: pkg
+        shell: bash
+        run: echo "version=$(node -p "require('./package.json').version")" >> $GITHUB_OUTPUT
       - run: npm install
       - run: npm run dist:win
       - uses: softprops/action-gh-release@v2
         with:
           repository: nothxnry/WorshipSlides-Releases
           token: ${{ secrets.PUBLIC_RELEASE_TOKEN }}
-          tag_name: v1.0.0
+          tag_name: v${{ steps.pkg.outputs.version }}
           files: |
             dist/*.exe
             dist/latest.yml
@@ -33,13 +35,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Get version from package.json
+        id: pkg
+        shell: bash
+        run: echo "version=$(node -p "require('./package.json').version")" >> $GITHUB_OUTPUT
       - run: npm install
       - run: npm run dist:mac
       - uses: softprops/action-gh-release@v2
         with:
           repository: nothxnry/WorshipSlides-Releases
           token: ${{ secrets.PUBLIC_RELEASE_TOKEN }}
-          tag_name: v1.0.0
+          tag_name: v${{ steps.pkg.outputs.version }}
           files: |
             dist/*.dmg
             dist/latest-mac.yml
@@ -51,13 +57,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Get version from package.json
+        id: pkg
+        shell: bash
+        run: echo "version=$(node -p "require('./package.json').version")" >> $GITHUB_OUTPUT
       - run: npm install
       - run: npm run dist:linux
       - uses: softprops/action-gh-release@v2
         with:
           repository: nothxnry/WorshipSlides-Releases
           token: ${{ secrets.PUBLIC_RELEASE_TOKEN }}
-          tag_name: v1.0.0
+          tag_name: v${{ steps.pkg.outputs.version }}
           files: |
             dist/*.AppImage
             dist/*.deb
