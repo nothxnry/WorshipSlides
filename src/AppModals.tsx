@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { X, Plus, Film, Type, Check, Sparkles, Settings, Monitor, Scissors, Sun, Moon, Search, Upload, BarChart3, Download, Trash2, Tag, Music } from 'lucide-react';
+import { X, Plus, Film, Type, Check, Sparkles, Settings, Monitor, Scissors, Sun, Moon, Search, Upload, BarChart3, Download, Trash2, Tag, Music, BookOpen } from 'lucide-react';
 import { MotionCanvas } from './MotionCanvas';
 import { MediaBg } from './mediaHelper';
 import { getProjectionHistory, clearProjectionHistory, getSongLicenses, setSongLicense } from './historyHelper';
