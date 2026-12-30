@@ -11,6 +11,7 @@ import { parseCustomMedia } from './mediaHelper';
 import { logProjectedSongs, getSongLicenses, setSongLicense } from './historyHelper';
 import { parsePptxFile, downloadAsPptx } from './pptxHelper';
 import { Music, ListMusic, Settings, LogOut, Sun, Moon, Download } from 'lucide-react';
+import { WORSHIP_FONTS } from './fonts';
 // @ts-ignore
 import pkg from '../package.json';
 
