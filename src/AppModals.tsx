@@ -760,6 +760,7 @@ export function SongModal({ title, song, setSong, onSubmit, onClose, submitLabel
   );
 }
 
+
 const CUSTOM_SLIDE_TEMPLATES = [
   { label: 'Countdown (5m)', heading: 'Service Begins In', body: '', isCountdown: true, durationSeconds: 300 },
   { label: 'Communion', heading: 'Communion', body: 'This is My body, broken for you.\nDo this in remembrance of Me.\n\n1 Corinthians 11:24' },
@@ -772,8 +773,31 @@ export function SetlistModal({
   songs, items, setItems, onSubmit, submitLabel, presets = []
 }: any) {
   const [songFilter, setSongFilter] = useState('');
+  const [bibleRef, setBibleRef] = useState('');
+  const [bibleTrans, setBibleTrans] = useState<'web' | 'kjv' | 'asv' | 'bbe'>('web');
+  const [bibleLoading, setBibleLoading] = useState(false);
+  const [bibleStatus, setBibleStatus] = useState('');
 
   if (!isOpen) return null;
+
+  async function handleAddBiblePassage() {
+    if (!bibleRef.trim()) {
+      setBibleStatus('Type a verse first (e.g. John 3:16-17)');
+      return;
+    }
+    setBibleLoading(true);
+    setBibleStatus('');
+    try {
+      const { referenceLabel, slides } = await fetchBibleSlides(bibleRef, bibleTrans, 2);
+      setItems([...items, ...slides]);
+      setBibleRef('');
+      setBibleStatus(`Added ${slides.length} slide${slides.length === 1 ? '' : 's'} for ${referenceLabel}`);
+    } catch (err: any) {
+      setBibleStatus(err?.message || 'Could not load Bible verse.');
+    } finally {
+      setBibleLoading(false);
+    }
+  }
 
   const isSongSelected = (songId: any) =>
     items.some((entry: any) => entry === songId || (entry && typeof entry === 'object' && entry.type === 'song' && entry.id === songId));
@@ -816,7 +840,7 @@ export function SetlistModal({
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 40, background: 'rgba(0,0,0,0.45)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-      <div className="liquid-modal" style={{ borderRadius: '1.35rem', maxWidth: '600px', width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: '1.75rem' }}>
+      <div className="liquid-modal" style={{ borderRadius: '1.35rem', maxWidth: '610px', width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: '1.75rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
           <h2 className="font-display" style={{ fontSize: '1.25rem', fontWeight: 700 }}>{modalTitle}</h2>
           <button onClick={onClose} style={{ color: 'var(--muted)' }}><X size={20} /></button>
@@ -824,6 +848,57 @@ export function SetlistModal({
 
         <form onSubmit={onSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
           <input required placeholder="Service Name (e.g. Sunday Morning)" value={setlistTitle} onChange={(e) => setSetlistTitle(e.target.value)} />
+
+          <div style={{ padding: '0.8rem', borderRadius: '0.85rem', border: '1px solid var(--border-outer)', background: 'var(--surface-subtle)', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <BookOpen size={14} color="var(--accent)" /> Bible Scripture Slide Generator
+              </label>
+              {bibleStatus && (
+                <span style={{ fontSize: '0.72rem', fontWeight: 600, color: bibleStatus.startsWith('Added') ? '#16A34A' : '#EF4444' }}>
+                  {bibleStatus}
+                </span>
+              )}
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr auto auto', gap: '0.45rem' }}>
+              <input
+                type="text"
+                placeholder="e.g. Psalm 23:1-4 or John 3:16"
+                value={bibleRef}
+                onChange={(e) => setBibleRef(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddBiblePassage();
+                  }
+                }}
+                style={{ padding: '0.45rem 0.75rem', fontSize: '0.82rem' }}
+              />
+              <select
+                value={bibleTrans}
+                onChange={(e) => setBibleTrans(e.target.value as any)}
+                style={{ width: 'auto', padding: '0.45rem 0.6rem', fontSize: '0.8rem' }}
+              >
+                <option value="web">WEB</option>
+                <option value="kjv">KJV</option>
+                <option value="asv">ASV</option>
+                <option value="bbe">BBE</option>
+              </select>
+              <button
+                type="button"
+                onClick={handleAddBiblePassage}
+                disabled={bibleLoading}
+                style={{
+                  padding: '0.45rem 0.85rem', borderRadius: '0.75rem',
+                  background: 'var(--accent)', color: 'var(--accent-text)',
+                  fontSize: '0.8rem', fontWeight: 600, whiteSpace: 'nowrap'
+                }}
+              >
+                {bibleLoading ? 'Fetching...' : '+ Add Verse'}
+              </button>
+            </div>
+          </div>
 
           <div>
             <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--muted)', marginBottom: '0.4rem' }}>
@@ -841,7 +916,7 @@ export function SetlistModal({
               />
             </div>
 
-            <div style={{ maxHeight: '200px', overflowY: 'auto', border: '1px solid var(--border-outer)', borderRadius: '0.8rem', background: 'var(--surface-solid)' }}>
+            <div style={{ maxHeight: '190px', overflowY: 'auto', border: '1px solid var(--border-outer)', borderRadius: '0.8rem', background: 'var(--surface-solid)' }}>
               {matchingSongs.length === 0 ? (
                 <div style={{ padding: '1rem', textAlign: 'center', fontSize: '0.8rem', color: 'var(--muted)' }}>No matching songs found.</div>
               ) : (
@@ -915,7 +990,7 @@ export function SetlistModal({
 
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.45rem', flexWrap: 'wrap', gap: '0.4rem' }}>
-              <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--muted)' }}>Custom Slides (Canva Designer) & Countdown</label>
+              <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--muted)' }}>Custom Slides (Canva Designer), Bible & Countdown</label>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
                 {CUSTOM_SLIDE_TEMPLATES.map((tpl) => (
                   <button
@@ -943,7 +1018,7 @@ export function SetlistModal({
                 <div key={idx} style={{ padding: '0.75rem', borderRadius: '0.8rem', border: '1px solid var(--border-outer)', background: 'var(--surface-solid)', marginBottom: '0.6rem', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
                     <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--muted)' }}>
-                      #{idx + 1} {entry.isCountdown ? 'Countdown Slide' : 'Custom / Imported Slide'}
+                      #{idx + 1} {entry.isCountdown ? 'Countdown Slide' : (entry.heading || 'Custom Slide')}
                     </span>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
