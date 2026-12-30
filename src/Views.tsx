@@ -85,7 +85,6 @@ export function SetlistsView({
                   display: 'flex', flexDirection: 'column', gap: '0.75rem'
                 }}
               >
-                {/* Clean Top Row: Title & Meta on Left, Present + Menu on Right (Never overlaps on mobile) */}
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: '0.75rem' }}>
                   <div style={{ minWidth: 0, flex: 1 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
@@ -151,7 +150,6 @@ export function SetlistsView({
                   </div>
                 </div>
 
-                {/* Clean Bottom Row: Per-Song Theme Selectors */}
                 {entries.length > 0 && (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', paddingTop: '0.55rem', borderTop: '1px solid var(--border-outer)' }}>
                     {entries.map((entry: any, idx: number) => {
@@ -161,6 +159,7 @@ export function SetlistsView({
                         ? (entry.heading || `Slide ${idx + 1}`)
                         : (songs.find((s: any) => s.id === sId)?.title || `Song ${idx + 1}`);
                       const currentBgId = entry && typeof entry === 'object' ? (entry.bgId || '') : '';
+                      const hasOriginalPptxBg = Boolean(entry?.originalBgUrl || entry?.originalBgColor);
 
                       return (
                         <div
@@ -177,6 +176,9 @@ export function SetlistsView({
                             onChange={(e) => onChangeSetlistItemBg(item, idx, e.target.value)}
                             style={{ width: 'auto', padding: '0.18rem 0.4rem', fontSize: '0.72rem', borderRadius: '0.4rem', border: '1px solid var(--border-outer)', background: 'var(--surface-solid)', color: 'var(--ink)' }}
                           >
+                            {hasOriginalPptxBg && (
+                              <option value="pptx-original">Original PPTX Background</option>
+                            )}
                             <option value="">Theme: {hasValidCustomMedia ? 'Custom' : selectedBg.name}</option>
                             {presets.map((p: any) => (
                               <option key={p.id} value={p.id}>{p.name}</option>
