@@ -76,7 +76,7 @@ export function Presenter({
   const [projectorConnected, setProjectorConnected] = useState(false);
   const [liveBgOverride, setLiveBgOverride] = useState<string>("");
 
-  // Independent Audio Deck State (keeps playing across slides!)
+  // Independent Audio Deck State (keeps playing across slides)
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [audioTrackName, setAudioTrackName] = useState<string>("");
   const [audioSrc, setAudioSrc] = useState<string>("");
@@ -132,12 +132,10 @@ export function Presenter({
   }, [slide?.isCountdown, slide?.durationSeconds, visibleIdx]);
 
   function resolveSlideBg(targetSlide: any) {
-    // 1. Operator clicked a quick-override background in the live deck
     if (liveBgOverride) {
       const found = presets.find((p: any) => p.id === liveBgOverride);
       if (found) return { mode: "preset", preset: found };
     }
-    // 2. Slide uses its original imported PowerPoint background
     if (
       targetSlide?.bgId === "pptx-original" &&
       (targetSlide.originalBgUrl || targetSlide.originalBgColor)
@@ -148,17 +146,14 @@ export function Presenter({
         color: targetSlide.originalBgColor || "#0F172A",
       };
     }
-    // 3. Per-song or per-slide preset override
     if (targetSlide?.bgId && targetSlide.bgId !== "pptx-original") {
       const found = presets.find((p: any) => p.id === targetSlide.bgId);
       if (found) return { mode: "preset", preset: found };
     }
-    // 4. Global custom media
     const trimmed = (customMediaUrl || "").trim();
     if (trimmed.length > 0 && !customMediaFailed) {
       return { mode: "custom", url: trimmed };
     }
-    // 5. Default theme
     return { mode: "preset", preset: defaultBg };
   }
 
@@ -173,7 +168,6 @@ export function Presenter({
 
   function renderSlideInnerHtml(targetSlide: any, shadow: string) {
     if (!targetSlide) return "";
-    // Canva-style custom elements array
     if (Array.isArray(targetSlide.elements) && targetSlide.elements.length > 0) {
       return targetSlide.elements
         .map((el: any) => {
@@ -408,6 +402,15 @@ export function Presenter({
       var stars = Array.from({length: 140}, function() {
         return {x: Math.random()*w, y: Math.random()*h, r: 1+Math.random()*2, s: 0.2+Math.random()*0.3, p: Math.random()*6.28};
       });
+      var bokehOrbs = Array.from({length: 28}, function() {
+        return {x: Math.random()*w, y: Math.random()*h, r: 35+Math.random()*75, vx: (Math.random()-0.5)*0.35, vy: -0.15-Math.random()*0.35, p: Math.random()*6.28, hue: Math.random()>0.4 ? '245, 158, 11' : '251, 191, 36'};
+      });
+      var embers = Array.from({length: 75}, function() {
+        return {x: Math.random()*w, y: Math.random()*h, r: 1.2+Math.random()*2.6, vy: 0.6+Math.random()*1.4, sway: Math.random()*6.28, alpha: 0.35+Math.random()*0.55};
+      });
+      var dustMotes = Array.from({length: 90}, function() {
+        return {x: Math.random()*w, y: Math.random()*h, r: 1+Math.random()*2.2, vx: (Math.random()-0.5)*0.28, vy: (Math.random()-0.5)*0.28, p: Math.random()*6.28};
+      });
       var tick = 0;
       function loop() {
         tick += 0.015;
@@ -466,6 +469,70 @@ export function Presenter({
               cl.x += cl.s;
               if (cl.x - cl.r > w) cl.x = -cl.r;
             });
+          } else if (mode === 'bokeh') {
+            var bg = ctx.createLinearGradient(0,0,w,h);
+            bg.addColorStop(0,'#1C1008'); bg.addColorStop(0.5,'#2E1A0B'); bg.addColorStop(1,'#0F0905');
+            ctx.fillStyle = bg; ctx.fillRect(0,0,w,h);
+            bokehOrbs.forEach(function(orb){
+              var pulse = 0.08 + 0.12 * Math.abs(Math.sin(tick * 0.8 + orb.p));
+              var rg = ctx.createRadialGradient(orb.x, orb.y, 4, orb.x, orb.y, orb.r);
+              rg.addColorStop(0, 'rgba(' + orb.hue + ', ' + (pulse * 1.4) + ')');
+              rg.addColorStop(0.7, 'rgba(' + orb.hue + ', ' + pulse + ')');
+              rg.addColorStop(1, 'rgba(' + orb.hue + ', 0)');
+              ctx.fillStyle = rg;
+              ctx.beginPath(); ctx.arc(orb.x, orb.y, orb.r, 0, 6.28); ctx.fill();
+              orb.x += orb.vx; orb.y += orb.vy;
+              if (orb.y + orb.r < 0) { orb.y = h + orb.r; orb.x = Math.random() * w; }
+              if (orb.x < -orb.r) orb.x = w + orb.r;
+              if (orb.x > w + orb.r) orb.x = -orb.r;
+            });
+          } else if (mode === 'aurora') {
+            var ag = ctx.createLinearGradient(0,0,0,h);
+            ag.addColorStop(0,'#020617'); ag.addColorStop(0.5,'#06202A'); ag.addColorStop(1,'#09111E');
+            ctx.fillStyle = ag; ctx.fillRect(0,0,w,h);
+            var ribbons = [
+              { color: '16, 185, 129', yBase: 0.35, amp: 55, speed: 0.8 },
+              { color: '56, 189, 248', yBase: 0.45, amp: 45, speed: 1.1 },
+              { color: '139, 92, 246', yBase: 0.3, amp: 65, speed: 0.6 }
+            ];
+            ribbons.forEach(function(rb, idx){
+              ctx.beginPath(); ctx.moveTo(0, h);
+              for (var x = 0; x <= w; x += 20) {
+                var y = h * rb.yBase + Math.sin(x * 0.003 + tick * rb.speed + idx) * rb.amp + Math.cos(x * 0.007 - tick * 0.5) * 20;
+                ctx.lineTo(x, y);
+              }
+              ctx.lineTo(w, h);
+              var grad = ctx.createLinearGradient(0, h * 0.15, 0, h * 0.85);
+              grad.addColorStop(0, 'rgba(' + rb.color + ', 0)');
+              grad.addColorStop(0.4, 'rgba(' + rb.color + ', 0.18)');
+              grad.addColorStop(1, 'rgba(' + rb.color + ', 0)');
+              ctx.fillStyle = grad; ctx.fill();
+            });
+          } else if (mode === 'embers') {
+            var eg = ctx.createLinearGradient(0,0,0,h);
+            eg.addColorStop(0,'#09090B'); eg.addColorStop(0.6,'#1F110A'); eg.addColorStop(1,'#3B1708');
+            ctx.fillStyle = eg; ctx.fillRect(0,0,w,h);
+            embers.forEach(function(em){
+              em.sway += 0.03; em.y -= em.vy; em.x += Math.sin(em.sway) * 0.6;
+              if (em.y < -10) { em.y = h + 10; em.x = Math.random() * w; }
+              var glow = ctx.createRadialGradient(em.x, em.y, 0, em.x, em.y, em.r * 3.5);
+              glow.addColorStop(0, 'rgba(251, 146, 60, ' + em.alpha + ')');
+              glow.addColorStop(1, 'rgba(234, 88, 12, 0)');
+              ctx.fillStyle = glow;
+              ctx.beginPath(); ctx.arc(em.x, em.y, em.r * 3.5, 0, 6.28); ctx.fill();
+            });
+          } else if (mode === 'dust') {
+            var dg = ctx.createRadialGradient(w*0.5,h*0.3,20,w*0.5,h*0.5,w);
+            dg.addColorStop(0,'#1E293B'); dg.addColorStop(1,'#090D16');
+            ctx.fillStyle = dg; ctx.fillRect(0,0,w,h);
+            dustMotes.forEach(function(dm){
+              var alpha = 0.2 + 0.45 * Math.abs(Math.sin(tick + dm.p));
+              ctx.beginPath(); ctx.arc(dm.x, dm.y, dm.r, 0, 6.28);
+              ctx.fillStyle = 'rgba(253, 224, 71, ' + alpha + ')'; ctx.fill();
+              dm.x += dm.vx; dm.y += dm.vy;
+              if (dm.x < 0) dm.x = w; if (dm.x > w) dm.x = 0;
+              if (dm.y < 0) dm.y = h; if (dm.y > h) dm.y = 0;
+            });
           } else {
             var wg = ctx.createLinearGradient(0,0,0,h);
             wg.addColorStop(0,'#082F49'); wg.addColorStop(1,'#020617');
@@ -506,7 +573,6 @@ export function Presenter({
     }, 120);
   }
 
-  // Group slides by song/section title for the Left Setlist Sidebar
   const sections: Array<{ title: string; startIdx: number; count: number }> = [];
   slides.forEach((s: any, idx: number) => {
     const groupName = s.title || (s.isCustomSlide ? s.heading || "Custom Slide" : "Slide");
@@ -517,6 +583,8 @@ export function Presenter({
       last.count += 1;
     }
   });
+
+  const videoPresets = presets.filter((p: any) => p.type === "video");
 
   return (
     <div
@@ -1201,7 +1269,7 @@ export function Presenter({
             )}
           </div>
 
-          {/* 4. QUICK LIVE BACKGROUND SWITCHER */}
+          {/* 4. QUICK LIVE BACKGROUND SWITCHER (All 8 Animated Scenes) */}
           <div>
             <div
               style={{
@@ -1241,7 +1309,7 @@ export function Presenter({
                 gap: "0.35rem",
               }}
             >
-              {presets.slice(0, 6).map((p: any) => {
+              {videoPresets.map((p: any) => {
                 const selected = liveBgOverride === p.id;
                 return (
                   <button
