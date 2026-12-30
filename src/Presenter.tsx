@@ -76,13 +76,12 @@ export function Presenter({
   const [projectorConnected, setProjectorConnected] = useState(false);
   const [liveBgOverride, setLiveBgOverride] = useState<string>("");
 
-  // Independent Audio Deck State (keeps playing across slides)
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [audioTrackName, setAudioTrackName] = useState<string>("");
   const [audioSrc, setAudioSrc] = useState<string>("");
   const [isAudioPlaying, setIsAudioPlaying] = useState<boolean>(false);
   const [audioLoop, setAudioLoop] = useState<boolean>(true);
-  const [audioVolume, setAudioVolume] = useState<number>(1);
+  const [audioVolume] = useState<number>(1);
   const [isMuted, setIsMuted] = useState<boolean>(false);
 
   const popupRef = useRef<Window | null>(null);
@@ -103,7 +102,6 @@ export function Presenter({
   const slide = slides[visibleIdx] || slides[0];
   const nextSlide = slides[currentIdx + 1] || null;
 
-  // Trigger audio if the newly selected slide has an attached audio file
   useEffect(() => {
     const activeSlide = slides[currentIdx];
     if (activeSlide?.audioUrl) {
@@ -121,7 +119,6 @@ export function Presenter({
     }
   }, [currentIdx, slides]);
 
-  // Countdown timer
   useEffect(() => {
     if (!slide?.isCountdown) return;
     setSecondsLeft(slide.durationSeconds || 300);
@@ -175,12 +172,14 @@ export function Presenter({
             .replace(/&/g, "&amp;")
             .replace(/</g, "&lt;")
             .replace(/>/g, "&gt;");
+          const ff = el.fontFamily || slideFont?.family || "'Jost', sans-serif";
           return `<div style="
             position:absolute;
             left:${el.x}%;
             top:${el.y}%;
             width:${el.width}%;
             transform:translate(-50%,-50%);
+            font-family:${ff};
             font-size:${el.fontSize || 3.2}vw;
             font-weight:${el.bold ? "700" : "500"};
             color:${el.color || "#FFFFFF"};
@@ -594,7 +593,7 @@ export function Presenter({
         zIndex: 50,
         display: "flex",
         flexDirection: "column",
-        backgroundColor: "#090D16",
+        backgroundColor: "#060911",
         color: "#F8FAFC",
         userSelect: "none",
       }}
@@ -606,13 +605,15 @@ export function Presenter({
         onEnded={() => setIsAudioPlaying(false)}
       />
 
-      {/* TOP MASTER TOOLBAR */}
+      {/* TOP MASTER TOOLBAR (Liquid Glass) */}
       <header
         style={{
-          height: "54px",
-          padding: "0 1rem",
+          height: "56px",
+          padding: "0 1.15rem",
           borderBottom: "1px solid rgba(255,255,255,0.1)",
-          background: "#0F172A",
+          background: "rgba(15, 23, 42, 0.72)",
+          backdropFilter: "blur(24px) saturate(180%)",
+          WebkitBackdropFilter: "blur(24px) saturate(180%)",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
@@ -623,33 +624,35 @@ export function Presenter({
         <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
           <span
             className="font-display"
-            style={{ fontWeight: 700, fontSize: "0.95rem", color: "#fff" }}
+            style={{ fontWeight: 700, fontSize: "1rem", color: "#fff" }}
           >
             Live Control Deck
           </span>
           <span
             style={{
               fontSize: "0.75rem",
-              padding: "0.2rem 0.6rem",
+              fontWeight: 600,
+              padding: "0.22rem 0.65rem",
               borderRadius: "999px",
               background: "rgba(255,255,255,0.08)",
-              color: "#94A3B8",
+              border: "1px solid rgba(255,255,255,0.1)",
+              color: "#CBD5E1",
             }}
           >
             Slide {currentIdx + 1} of {slides.length}
           </span>
         </div>
 
-        {/* MASTER CLEAR / BLACKOUT / PROJECTOR CONTROLS */}
         <div style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
           <button
             onClick={() => setIsCleared((c) => !c)}
             style={{
-              padding: "0.4rem 0.75rem",
-              borderRadius: "0.55rem",
+              padding: "0.42rem 0.8rem",
+              borderRadius: "0.6rem",
               fontSize: "0.78rem",
               fontWeight: 600,
               background: isCleared ? "#F59E0B" : "rgba(255,255,255,0.08)",
+              border: "1px solid rgba(255,255,255,0.12)",
               color: isCleared ? "#09090B" : "#F8FAFC",
               display: "flex",
               alignItems: "center",
@@ -662,11 +665,12 @@ export function Presenter({
           <button
             onClick={() => setIsBlackout((b) => !b)}
             style={{
-              padding: "0.4rem 0.75rem",
-              borderRadius: "0.55rem",
+              padding: "0.42rem 0.8rem",
+              borderRadius: "0.6rem",
               fontSize: "0.78rem",
               fontWeight: 600,
               background: isBlackout ? "#EF4444" : "rgba(255,255,255,0.08)",
+              border: "1px solid rgba(255,255,255,0.12)",
               color: "#FFFFFF",
               display: "flex",
               alignItems: "center",
@@ -679,8 +683,8 @@ export function Presenter({
           <button
             onClick={openProjectorWindow}
             style={{
-              padding: "0.4rem 0.85rem",
-              borderRadius: "0.55rem",
+              padding: "0.42rem 0.9rem",
+              borderRadius: "0.6rem",
               fontSize: "0.78rem",
               fontWeight: 700,
               background: projectorConnected ? "#16A34A" : "#2563EB",
@@ -698,9 +702,10 @@ export function Presenter({
             onClick={onClose}
             title="Exit Live Mode (Esc)"
             style={{
-              padding: "0.4rem 0.65rem",
-              borderRadius: "0.55rem",
+              padding: "0.42rem 0.7rem",
+              borderRadius: "0.6rem",
               background: "rgba(239,68,68,0.16)",
+              border: "1px solid rgba(239,68,68,0.28)",
               color: "#FCA5A5",
               fontSize: "0.78rem",
               fontWeight: 600,
@@ -719,7 +724,7 @@ export function Presenter({
         style={{
           flex: 1,
           display: "grid",
-          gridTemplateColumns: "230px 1fr 340px",
+          gridTemplateColumns: "230px 1fr 350px",
           minHeight: 0,
           overflow: "hidden",
         }}
@@ -727,13 +732,14 @@ export function Presenter({
         {/* COLUMN 1: SERVICE ORDER / JUMP SECTIONS */}
         <aside
           style={{
-            borderRight: "1px solid rgba(255,255,255,0.1)",
-            background: "#0B1120",
+            borderRight: "1px solid rgba(255,255,255,0.09)",
+            background: "rgba(11, 17, 32, 0.75)",
+            backdropFilter: "blur(20px)",
             display: "flex",
             flexDirection: "column",
             overflowY: "auto",
-            padding: "0.75rem",
-            gap: "0.35rem",
+            padding: "0.85rem",
+            gap: "0.4rem",
           }}
         >
           <div
@@ -743,7 +749,7 @@ export function Presenter({
               textTransform: "uppercase",
               letterSpacing: "0.06em",
               color: "#64748B",
-              padding: "0.25rem 0.4rem",
+              padding: "0.2rem 0.4rem",
             }}
           >
             Service Order ({sections.length})
@@ -758,15 +764,15 @@ export function Presenter({
                 key={i}
                 onClick={() => setCurrentIdx(sec.startIdx)}
                 style={{
-                  padding: "0.6rem 0.7rem",
-                  borderRadius: "0.6rem",
+                  padding: "0.6rem 0.75rem",
+                  borderRadius: "0.65rem",
                   textAlign: "left",
                   background: isActiveSection
-                    ? "rgba(37,99,235,0.22)"
+                    ? "rgba(37,99,235,0.24)"
                     : "rgba(255,255,255,0.03)",
                   border: isActiveSection
-                    ? "1px solid rgba(96,165,250,0.5)"
-                    : "1px solid transparent",
+                    ? "1px solid rgba(96,165,250,0.48)"
+                    : "1px solid rgba(255,255,255,0.05)",
                   color: isActiveSection ? "#FFFFFF" : "#CBD5E1",
                   display: "flex",
                   justifyContent: "space-between",
@@ -788,7 +794,7 @@ export function Presenter({
                 <span
                   style={{
                     fontSize: "0.68rem",
-                    padding: "0.1rem 0.4rem",
+                    padding: "0.1rem 0.45rem",
                     borderRadius: "999px",
                     background: "rgba(255,255,255,0.08)",
                     color: "#94A3B8",
@@ -806,7 +812,7 @@ export function Presenter({
         <main
           style={{
             overflowY: "auto",
-            padding: "1rem",
+            padding: "1.1rem",
             display: "flex",
             flexDirection: "column",
             gap: "1rem",
@@ -816,7 +822,7 @@ export function Presenter({
             style={{
               display: "grid",
               gridTemplateColumns: "repeat(auto-fill, minmax(185px, 1fr))",
-              gap: "0.75rem",
+              gap: "0.8rem",
             }}
           >
             {slides.map((s: any, idx: number) => {
@@ -836,13 +842,14 @@ export function Presenter({
                 ? "Custom"
                 : `Slide ${idx + 1}`;
 
-              const bodyPreview = Array.isArray(s.elements) && s.elements.length > 0
-                ? s.elements.map((el: any) => el.text).filter(Boolean).join(" • ")
-                : s.isTitleSlide
-                ? s.title
-                : s.isCustomSlide
-                ? s.heading || s.text
-                : s.text;
+              const bodyPreview =
+                Array.isArray(s.elements) && s.elements.length > 0
+                  ? s.elements.map((el: any) => el.text).filter(Boolean).join(" • ")
+                  : s.isTitleSlide
+                  ? s.title
+                  : s.isCustomSlide
+                  ? s.heading || s.text
+                  : s.text;
 
               return (
                 <button
@@ -851,21 +858,21 @@ export function Presenter({
                   style={{
                     position: "relative",
                     aspectRatio: "16 / 9",
-                    borderRadius: "0.75rem",
+                    borderRadius: "0.8rem",
                     overflow: "hidden",
                     border: active
-                      ? "2.5px solid #3B82F6"
+                      ? "2px solid #60A5FA"
                       : "1px solid rgba(255,255,255,0.12)",
                     background: s.originalBgUrl
                       ? `url(${s.originalBgUrl}) center/cover`
-                      : s.originalBgColor || "#1E293B",
+                      : s.originalBgColor || "rgba(30, 41, 59, 0.7)",
                     boxShadow: active
-                      ? "0 0 0 3px rgba(59,130,246,0.3)"
-                      : "none",
+                      ? "0 0 0 3px rgba(59,130,246,0.35), 0 8px 20px rgba(0,0,0,0.4)"
+                      : "0 4px 12px rgba(0,0,0,0.2)",
                     display: "flex",
                     flexDirection: "column",
                     justifyContent: "space-between",
-                    padding: "0.55rem",
+                    padding: "0.6rem",
                     textAlign: "left",
                     color: "#FFFFFF",
                   }}
@@ -883,8 +890,8 @@ export function Presenter({
                       style={{
                         fontSize: "0.65rem",
                         fontWeight: 700,
-                        padding: "0.12rem 0.45rem",
-                        borderRadius: "0.35rem",
+                        padding: "0.14rem 0.48rem",
+                        borderRadius: "0.38rem",
                         background: badgeColor,
                         color: "#FFFFFF",
                       }}
@@ -909,10 +916,11 @@ export function Presenter({
                   </div>
 
                   <div
+                    className={slideFont?.className || ""}
                     style={{
-                      fontSize: "0.76rem",
+                      fontSize: "0.78rem",
                       fontWeight: 600,
-                      lineHeight: 1.3,
+                      lineHeight: 1.32,
                       display: "-webkit-box",
                       WebkitLineClamp: 3,
                       WebkitBoxOrient: "vertical",
@@ -929,12 +937,13 @@ export function Presenter({
           </div>
         </main>
 
-        {/* COLUMN 3: LIVE CONFIDENCE MONITOR + NEXT SLIDE + AUDIO + BACKGROUNDS */}
+        {/* COLUMN 3: LIVE CONFIDENCE MONITOR (With Live Fonts!) + NEXT SLIDE + AUDIO + BACKGROUNDS */}
         <aside
           style={{
-            borderLeft: "1px solid rgba(255,255,255,0.1)",
-            background: "#0B1120",
-            padding: "0.85rem",
+            borderLeft: "1px solid rgba(255,255,255,0.09)",
+            background: "rgba(11, 17, 32, 0.78)",
+            backdropFilter: "blur(20px)",
+            padding: "0.9rem",
             display: "flex",
             flexDirection: "column",
             gap: "0.85rem",
@@ -948,7 +957,7 @@ export function Presenter({
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
-                marginBottom: "0.35rem",
+                marginBottom: "0.4rem",
               }}
             >
               <span
@@ -1004,9 +1013,10 @@ export function Presenter({
                 position: "relative",
                 aspectRatio: "16 / 9",
                 width: "100%",
-                borderRadius: "0.65rem",
+                borderRadius: "0.75rem",
                 overflow: "hidden",
-                border: "1px solid rgba(255,255,255,0.18)",
+                border: "1px solid rgba(255,255,255,0.2)",
+                boxShadow: "0 8px 24px rgba(0,0,0,0.45)",
                 backgroundColor:
                   activeBgInfo.mode === "pptx"
                     ? activeBgInfo.color
@@ -1051,28 +1061,66 @@ export function Presenter({
                   <MotionCanvas mode={activeBgInfo.preset.id} />
                 )}
 
+              {/* Live Preview Text with Exact Selected Font & Custom Element Positions */}
               {!isBlackout && !isCleared && (
-                <div
-                  style={{
-                    position: "relative",
-                    zIndex: 10,
-                    fontSize: "0.82rem",
-                    fontWeight: 600,
-                    whiteSpace: "pre-line",
-                    lineHeight: 1.35,
-                    opacity: fading ? 0 : 1,
-                    transition: "opacity 0.15s ease",
-                    textShadow: hasMedia ? "0 2px 10px rgba(0,0,0,0.75)" : "none",
-                  }}
-                >
-                  {slide.isCountdown
-                    ? `${slide.heading || "Countdown"}\n${mins}:${secs}`
-                    : Array.isArray(slide.elements) && slide.elements.length > 0
-                    ? slide.elements.map((el: any) => el.text).join("\n")
-                    : slide.isTitleSlide
-                    ? slide.title
-                    : slide.text || slide.heading}
-                </div>
+                Array.isArray(slide.elements) && slide.elements.length > 0 ? (
+                  <div
+                    style={{
+                      position: "absolute",
+                      inset: 0,
+                      zIndex: 10,
+                      opacity: fading ? 0 : 1,
+                      transition: "opacity 0.15s ease",
+                    }}
+                  >
+                    {slide.elements.map((el: any) => (
+                      <div
+                        key={el.id}
+                        style={{
+                          position: "absolute",
+                          left: `${el.x}%`,
+                          top: `${el.y}%`,
+                          width: `${el.width}%`,
+                          transform: "translate(-50%, -50%)",
+                          fontFamily: el.fontFamily || slideFont?.family || "'Jost', sans-serif",
+                          fontSize: `${Math.max(8, (el.fontSize || 3) * 3.1)}px`,
+                          fontWeight: el.bold ? 700 : 500,
+                          color: el.color || "#FFFFFF",
+                          textAlign: el.align || "center",
+                          background: el.bgBox || "transparent",
+                          padding: el.bgBox ? "0.2em 0.45em" : "0",
+                          borderRadius: "0.3em",
+                          whiteSpace: "pre-line",
+                          lineHeight: 1.28,
+                          textShadow: hasMedia ? "0 1px 6px rgba(0,0,0,0.8)" : "none",
+                        }}
+                      >
+                        {el.text}
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div
+                    className={slideFont?.className || ""}
+                    style={{
+                      position: "relative",
+                      zIndex: 10,
+                      fontSize: fontSize === "large" ? "0.92rem" : "0.78rem",
+                      fontWeight: 600,
+                      whiteSpace: "pre-line",
+                      lineHeight: 1.35,
+                      opacity: fading ? 0 : 1,
+                      transition: "opacity 0.15s ease",
+                      textShadow: hasMedia ? "0 2px 10px rgba(0,0,0,0.75)" : "none",
+                    }}
+                  >
+                    {slide.isCountdown
+                      ? `${slide.heading || "Countdown"}\n${mins}:${secs}`
+                      : slide.isTitleSlide
+                      ? slide.title
+                      : slide.text || slide.heading}
+                  </div>
+                )
               )}
 
               {isBlackout && (
@@ -1099,8 +1147,8 @@ export function Presenter({
           {/* 2. NEXT SLIDE PREVIEW */}
           <div
             style={{
-              padding: "0.6rem 0.75rem",
-              borderRadius: "0.65rem",
+              padding: "0.65rem 0.8rem",
+              borderRadius: "0.7rem",
               background: "rgba(255,255,255,0.04)",
               border: "1px solid rgba(255,255,255,0.08)",
             }}
@@ -1117,8 +1165,9 @@ export function Presenter({
               Up Next
             </div>
             <div
+              className={slideFont?.className || ""}
               style={{
-                fontSize: "0.78rem",
+                fontSize: "0.8rem",
                 color: "#CBD5E1",
                 whiteSpace: "pre-line",
                 lineHeight: 1.35,
@@ -1137,8 +1186,8 @@ export function Presenter({
           {/* 3. INDEPENDENT AUDIO DECK */}
           <div
             style={{
-              padding: "0.65rem 0.75rem",
-              borderRadius: "0.65rem",
+              padding: "0.65rem 0.8rem",
+              borderRadius: "0.7rem",
               background: "rgba(255,255,255,0.04)",
               border: "1px solid rgba(255,255,255,0.08)",
               display: "flex",
@@ -1316,8 +1365,8 @@ export function Presenter({
                     key={p.id}
                     onClick={() => setLiveBgOverride(selected ? "" : p.id)}
                     style={{
-                      padding: "0.38rem 0.5rem",
-                      borderRadius: "0.45rem",
+                      padding: "0.4rem 0.55rem",
+                      borderRadius: "0.5rem",
                       fontSize: "0.72rem",
                       fontWeight: 500,
                       textAlign: "left",
