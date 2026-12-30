@@ -8,14 +8,16 @@ import {
   Bold,
   Music,
 } from "lucide-react";
+import { WORSHIP_FONTS } from "./fonts";
 
 export interface CanvasElement {
   id: string;
   text: string;
-  x: number; // percentage 0 - 100
-  y: number; // percentage 0 - 100
-  width: number; // percentage 10 - 100
-  fontSize: number; // vw units (e.g., 3.5)
+  x: number;
+  y: number;
+  width: number;
+  fontSize: number;
+  fontFamily?: string;
   color: string;
   bold: boolean;
   align: "left" | "center" | "right";
@@ -40,6 +42,7 @@ export function CustomSlideEditor({
             y: 38,
             width: 80,
             fontSize: 4.2,
+            fontFamily: "'Jost', sans-serif",
             color: "#FFFFFF",
             bold: true,
             align: "center",
@@ -53,6 +56,7 @@ export function CustomSlideEditor({
                   y: 62,
                   width: 80,
                   fontSize: 2.6,
+                  fontFamily: "'Inter', sans-serif",
                   color: "#E2E8F0",
                   bold: false,
                   align: "center" as const,
@@ -109,13 +113,20 @@ export function CustomSlideEditor({
           justifyContent: "space-between",
           flexWrap: "wrap",
           gap: "0.35rem",
-          padding: "0.4rem 0.5rem",
+          padding: "0.45rem 0.55rem",
           borderRadius: "0.6rem",
           background: "var(--surface-subtle)",
           border: "1px solid var(--border-outer)",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: "0.3rem" }}>
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: "0.3rem",
+          }}
+        >
           <button
             type="button"
             onClick={() => {
@@ -129,6 +140,7 @@ export function CustomSlideEditor({
                   y: 50,
                   width: 70,
                   fontSize: 3.0,
+                  fontFamily: "'Jost', sans-serif",
                   color: "#FFFFFF",
                   bold: true,
                   align: "center",
@@ -154,6 +166,25 @@ export function CustomSlideEditor({
 
           {selectedEl && (
             <>
+              {/* 20-Font Selector */}
+              <select
+                value={selectedEl.fontFamily || "'Jost', sans-serif"}
+                onChange={(e) => updateSelected({ fontFamily: e.target.value })}
+                style={{
+                  width: "auto",
+                  maxWidth: "135px",
+                  padding: "0.22rem 0.35rem",
+                  fontSize: "0.7rem",
+                  borderRadius: "0.35rem",
+                }}
+              >
+                {WORSHIP_FONTS.map((f) => (
+                  <option key={f.id} value={f.family}>
+                    {f.name.split(" (")[0]}
+                  </option>
+                ))}
+              </select>
+
               <button
                 type="button"
                 onClick={() => updateSelected({ bold: !selectedEl.bold })}
@@ -226,6 +257,7 @@ export function CustomSlideEditor({
                 <option value={2.8}>Medium</option>
                 <option value={3.8}>Large</option>
                 <option value={5.0}>XL Title</option>
+                <option value={6.5}>Banner XXL</option>
               </select>
 
               <button
@@ -323,7 +355,6 @@ export function CustomSlideEditor({
           touchAction: "none",
         }}
       >
-        {/* Center Snap Crosshairs while dragging */}
         {draggingId && (
           <>
             <div
@@ -374,6 +405,7 @@ export function CustomSlideEditor({
                 border: isSel
                   ? "1.5px dashed #38BDF8"
                   : "1px dashed rgba(255,255,255,0.2)",
+                fontFamily: el.fontFamily || "'Jost', sans-serif",
                 color: el.color,
                 fontWeight: el.bold ? 700 : 500,
                 fontSize: `${Math.max(11, el.fontSize * 3.8)}px`,
