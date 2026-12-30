@@ -41,72 +41,106 @@ const BOOK_NUMBERS: Record<string, number> = {
 
 export async function fetchBibleSlides(
   reference: string,
-  translation: 'web' | 'kjv' | 'asv' | 'bbe' = 'web',
+  translation = 'web',
   maxCharsPerSlide = 340
 ): Promise<{ referenceLabel: string; slides: BibleSlideItem[] }> {
   const cleanRef = reference.trim();
   if (!cleanRef) throw new Error('Enter a scripture (e.g. John 3:16 or Psalm 23)');
 
-  const transLabel = translation.toUpperCase();
+  const transUpper = translation.toUpperCase();
+  const transLower = translation.toLowerCase();
+
   let verses: Array<{ verse: number; text: string }> = [];
   let bookAndChapter = cleanRef.split(':')[0].trim();
-  let fullRefLabel = `${cleanRef} (${transLabel})`;
+  let fullRefLabel = `${cleanRef} (${transUpper})`;
 
-  // 1. Primary API: bible-api.com (supports both "John 3:16-18" and full chapters like "Psalm 23")
-  try {
-    const primaryUrl = ['https://bible-api.com', encodeURIComponent(cleanRef)].join('/') + '?translation=' + translation;
-    const res = await fetch(primaryUrl);
-    if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data.verses) && data.verses.length > 0) {
-        verses = data.verses;
-        bookAndChapter = data.reference ? data.reference.split(':')[0] : bookAndChapter;
-        fullRefLabel = `${data.reference || cleanRef} (${transLabel})`;
+  const parsed = cleanRef.match(/^([1-3]?\s*[a-zA-Z\s]+?)\s+(\d+)(?::(\d+)(?:-(\d+))?)?$/);
+  const bookName = parsed ? parsed[1].toLowerCase().trim() : '';
+  const bookId = BOOK_NUMBERS[bookName];
+  const chapter = parsed ? Number(parsed[2]) : 1;
+  const startV = parsed && parsed[3] ? Number(parsed[3]) : 1;
+  const endV = parsed && parsed[4] ? Number(parsed[4]) : (parsed && parsed[3] ? startV : 999);
+
+  // Source 1: bolls.life API (Fast CORS-enabled JSON, supports WEB, KJV, NIV, ESV, NLT, NKJV, ASV)
+  if (bookId) {
+    try {
+      const bollsCode = transUpper === 'BBE' ? 'WEB' : transUpper;
+      const bollsUrl = `https://bolls.life{bollsCode}/${bookId}/${chapter}/`;
+      const res = await fetch(bollsUrl);
+      if (res.ok) {
+        const chapterVerses: Array<{ verse: number; text: string }> = await res.json();
+        if (Array.isArray(chapterVerses) && chapterVerses.length > 0) {
+          verses = chapterVerses
+            .filter((v) => v.verse >= startV && v.verse <= endV)
+            .map((v) => ({
+              verse: v.verse,
+              text: String(v.text || '').replace(/<[^>]+>/g, '').trim(),
+            }));
+          const capBook = parsed![1].trim().replace(/\b\w/g, (c) => c.toUpperCase());
+          bookAndChapter = `${capBook} ${chapter}`;
+          const lastLoaded = verses[verses.length - 1]?.verse || startV;
+          fullRefLabel = parsed![3]
+            ? `${bookAndChapter}:${startV}${lastLoaded > startV ? `-${lastLoaded}` : ''} (${bollsCode})`
+            : `${bookAndChapter} (${bollsCode})`;
+        }
       }
+    } catch {
+      // Fall through to Source 2
     }
-  } catch {
-    // Fall through to backup API
   }
 
-  // 2. Backup API: bolls.life (supports both "John 3:16-18" and full chapters like "Psalm 23")
-  if (verses.length === 0) {
-    const parsed = cleanRef.match(/^([1-3]?\s*[a-zA-Z\s]+?)\s+(\d+)(?::(\d+)(?:-(\d+))?)?$/);
-    if (!parsed) {
-      throw new Error('Use format like "Psalm 23", "John 3:16", or "Romans 8:28-39"');
+  // Source 2: getbible.net v2 API (CORS-enabled fallback for KJV / WEB)
+  if (verses.length === 0 && bookId) {
+    try {
+      const gbTrans = transLower === 'kjv' ? 'kjv' : 'web';
+      const gbUrl = `https://getbible.net{gbTrans}/${bookId}/${chapter}.json`;
+      const res = await fetch(gbUrl);
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.verses)) {
+          verses = data.verses
+            .filter((v: any) => v.verse >= startV && v.verse <= endV)
+            .map((v: any) => ({
+              verse: Number(v.verse),
+              text: String(v.text || '').trim(),
+            }));
+          const capBook = parsed![1].trim().replace(/\b\w/g, (c) => c.toUpperCase());
+          bookAndChapter = `${capBook} ${chapter}`;
+          const lastLoaded = verses[verses.length - 1]?.verse || startV;
+          fullRefLabel = parsed![3]
+            ? `${bookAndChapter}:${startV}${lastLoaded > startV ? `-${lastLoaded}` : ''} (${gbTrans.toUpperCase()})`
+            : `${bookAndChapter} (${gbTrans.toUpperCase()})`;
+        }
+      }
+    } catch {
+      // Fall through to Source 3
     }
-    const bookName = parsed[1].toLowerCase().trim();
-    const bookId = BOOK_NUMBERS[bookName];
-    const chapter = Number(parsed[2]);
-    const startV = parsed[3] ? Number(parsed[3]) : 1;
-    const endV = parsed[4] ? Number(parsed[4]) : (parsed[3] ? startV : 999);
+  }
 
-    if (!bookId) throw new Error(`Unknown book "${parsed[1]}"`);
-
-    const bollsUrl = ['https://bolls.life', 'get-text', transLabel, String(bookId), String(chapter)].join('/') + '/';
-    const backupRes = await fetch(bollsUrl);
-    if (!backupRes.ok) throw new Error('Could not reach Bible service—check internet.');
-
-    const chapterVerses: Array<{ verse: number; text: string }> = await backupRes.json();
-    verses = chapterVerses
-      .filter((v) => v.verse >= startV && v.verse <= endV)
-      .map((v) => ({
-        verse: v.verse,
-        text: v.text.replace(/<[^>]+>/g, '').trim(),
-      }));
-
-    const capBook = parsed[1].trim().replace(/\b\w/g, (c) => c.toUpperCase());
-    bookAndChapter = `${capBook} ${chapter}`;
-    const lastLoaded = verses[verses.length - 1]?.verse || startV;
-    fullRefLabel = parsed[3]
-      ? `${bookAndChapter}:${startV}${lastLoaded > startV ? `-${lastLoaded}` : ''} (${transLabel})`
-      : `${bookAndChapter} (${transLabel})`;
+  // Source 3: bible-api.com
+  if (verses.length === 0) {
+    try {
+      const apiTrans = ['web', 'kjv', 'asv', 'bbe'].includes(transLower) ? transLower : 'web';
+      const primaryUrl = `https://bible-api.com{encodeURIComponent(cleanRef)}?translation=${apiTrans}`;
+      const res = await fetch(primaryUrl);
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.verses) && data.verses.length > 0) {
+          verses = data.verses;
+          bookAndChapter = data.reference ? data.reference.split(':')[0] : bookAndChapter;
+          fullRefLabel = `${data.reference || cleanRef} (${apiTrans.toUpperCase()})`;
+        }
+      }
+    } catch {
+      // Handled below
+    }
   }
 
   if (verses.length === 0) {
-    throw new Error('Passage not found—check book & chapter numbers.');
+    throw new Error('Could not find that verse—try "John 3:16" or "Psalm 23".');
   }
 
-  // Pack verses smartly up to ~340 characters (~7-8 lines) per slide so whole chapters fit cleanly
+  // Pack verses up to ~340 characters (~7-8 lines) per slide
   const slides: BibleSlideItem[] = [];
   let chunk: Array<{ verse: number; text: string }> = [];
   let currentCharCount = 0;
@@ -116,7 +150,7 @@ export async function fetchBibleSlides(
     const entryLen = cleanText.length + 4;
 
     if (chunk.length > 0 && currentCharCount + entryLen > maxCharsPerSlide) {
-      slides.push(createChunkSlide(bookAndChapter, transLabel, chunk));
+      slides.push(createChunkSlide(bookAndChapter, transUpper, chunk));
       chunk = [];
       currentCharCount = 0;
     }
@@ -126,7 +160,7 @@ export async function fetchBibleSlides(
   }
 
   if (chunk.length > 0) {
-    slides.push(createChunkSlide(bookAndChapter, transLabel, chunk));
+    slides.push(createChunkSlide(bookAndChapter, transUpper, chunk));
   }
 
   return {
@@ -145,7 +179,6 @@ function createChunkSlide(
   const verseRange = firstV === lastV ? `${firstV}` : `${firstV}-${lastV}`;
   const slideRef = `${bookAndChapter}:${verseRange} (${transLabel})`;
 
-  // Join verses inline with superscript-style verse numbers so 4-6 verses read smoothly across ~7-8 lines
   const combinedText = chunk.map((v) => `${v.verse} ${v.text}`).join('  ');
 
   return {
