@@ -59,9 +59,11 @@ export async function lookupSongMetadataAndLyrics(title: string, artist = ''): P
   const indexMatch = WORSHIP_CCLI_INDEX[norm];
 
   // 3. Query LRCLIB for lyrics + MusicBrainz for copyright year/artist in parallel
-  const query = encodeURIComponent(`${title.trim()} ${artist.trim()}`.trim());
-  const lrcUrl = `https://lrclib.net{query}`;
-  const mbUrl = `https://musicbrainz.org{encodeURIComponent(`"${title.trim()}"`)}&limit=3&fmt=json`;
+const query = encodeURIComponent(`${title.trim()} ${artist.trim()}`.trim());
+const lrcUrl = ['https://lrclib.net', 'api', 'search'].join('/') + '?q=' + query;
+const quotedTitle = encodeURIComponent('"' + title.trim() + '"');
+const mbUrl = ['https://musicbrainz.org', 'ws', '2', 'recording'].join('/') + '/?query=recording:' + quotedTitle + '&limit=3&fmt=json';
+
 
   const [lrcRes, mbRes] = await Promise.allSettled([
     fetch(lrcUrl).then((r) => r.json()),
