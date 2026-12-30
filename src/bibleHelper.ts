@@ -42,17 +42,17 @@ const BOOK_NUMBERS: Record<string, number> = {
 export async function fetchBibleSlides(
   reference: string,
   translation: 'web' | 'kjv' | 'asv' | 'bbe' = 'web',
-  versesPerSlide = 2
+  maxCharsPerSlide = 340
 ): Promise<{ referenceLabel: string; slides: BibleSlideItem[] }> {
   const cleanRef = reference.trim();
-  if (!cleanRef) throw new Error('Enter a scripture (e.g. John 3:16)');
+  if (!cleanRef) throw new Error('Enter a scripture (e.g. John 3:16 or Psalm 23)');
 
   const transLabel = translation.toUpperCase();
   let verses: Array<{ verse: number; text: string }> = [];
   let bookAndChapter = cleanRef.split(':')[0].trim();
   let fullRefLabel = `${cleanRef} (${transLabel})`;
 
-  // 1. Primary API: bible-api.com
+  // 1. Primary API: bible-api.com (supports both "John 3:16-18" and full chapters like "Psalm 23")
   try {
     const primaryUrl = ['https://bible-api.com', encodeURIComponent(cleanRef)].join('/') + '?translation=' + translation;
     const res = await fetch(primaryUrl);
@@ -68,17 +68,17 @@ export async function fetchBibleSlides(
     // Fall through to backup API
   }
 
-  // 2. Backup API: bolls.life (if bible-api.com is blocked or unreachable)
+  // 2. Backup API: bolls.life (supports both "John 3:16-18" and full chapters like "Psalm 23")
   if (verses.length === 0) {
-    const parsed = cleanRef.match(/^([1-3]?\s*[a-zA-Z\s]+?)\s+(\d+):(\d+)(?:-(\d+))?$/);
+    const parsed = cleanRef.match(/^([1-3]?\s*[a-zA-Z\s]+?)\s+(\d+)(?::(\d+)(?:-(\d+))?)?$/);
     if (!parsed) {
-      throw new Error('Use format like "John 3:16" or "Psalm 23:1-4"');
+      throw new Error('Use format like "Psalm 23", "John 3:16", or "Romans 8:28-39"');
     }
     const bookName = parsed[1].toLowerCase().trim();
     const bookId = BOOK_NUMBERS[bookName];
     const chapter = Number(parsed[2]);
-    const startV = Number(parsed[3]);
-    const endV = parsed[4] ? Number(parsed[4]) : startV;
+    const startV = parsed[3] ? Number(parsed[3]) : 1;
+    const endV = parsed[4] ? Number(parsed[4]) : (parsed[3] ? startV : 999);
 
     if (!bookId) throw new Error(`Unknown book "${parsed[1]}"`);
 
@@ -96,26 +96,37 @@ export async function fetchBibleSlides(
 
     const capBook = parsed[1].trim().replace(/\b\w/g, (c) => c.toUpperCase());
     bookAndChapter = `${capBook} ${chapter}`;
-    fullRefLabel = `${bookAndChapter}:${startV}${endV > startV ? `-${endV}` : ''} (${transLabel})`;
+    const lastLoaded = verses[verses.length - 1]?.verse || startV;
+    fullRefLabel = parsed[3]
+      ? `${bookAndChapter}:${startV}${lastLoaded > startV ? `-${lastLoaded}` : ''} (${transLabel})`
+      : `${bookAndChapter} (${transLabel})`;
   }
 
   if (verses.length === 0) {
-    throw new Error('Verse not found—check chapter & verse numbers.');
+    throw new Error('Passage not found—check book & chapter numbers.');
   }
 
+  // Pack verses smartly up to ~340 characters (~7-8 lines) per slide so whole chapters fit cleanly
   const slides: BibleSlideItem[] = [];
-  for (let i = 0; i < verses.length; i += versesPerSlide) {
-    const chunk = verses.slice(i, i + versesPerSlide);
-    const firstV = chunk[0].verse;
-    const lastV = chunk[chunk.length - 1].verse;
-    const verseRange = firstV === lastV ? `${firstV}` : `${firstV}-${lastV}`;
-    const slideRef = `${bookAndChapter}:${verseRange} (${transLabel})`;
+  let chunk: Array<{ verse: number; text: string }> = [];
+  let currentCharCount = 0;
 
-    const combinedText = chunk
-      .map((v) => `${v.verse} ${v.text.replace(/\s+/g, ' ').trim()}`)
-      .join('\n\n');
+  for (const v of verses) {
+    const cleanText = v.text.replace(/\s+/g, ' ').trim();
+    const entryLen = cleanText.length + 4;
 
-    slides.push(buildSingleBibleSlide(slideRef, combinedText));
+    if (chunk.length > 0 && currentCharCount + entryLen > maxCharsPerSlide) {
+      slides.push(createChunkSlide(bookAndChapter, transLabel, chunk));
+      chunk = [];
+      currentCharCount = 0;
+    }
+
+    chunk.push({ verse: v.verse, text: cleanText });
+    currentCharCount += entryLen;
+  }
+
+  if (chunk.length > 0) {
+    slides.push(createChunkSlide(bookAndChapter, transLabel, chunk));
   }
 
   return {
@@ -124,21 +135,33 @@ export async function fetchBibleSlides(
   };
 }
 
-function buildSingleBibleSlide(referenceTitle: string, scriptureBody: string): BibleSlideItem {
+function createChunkSlide(
+  bookAndChapter: string,
+  transLabel: string,
+  chunk: Array<{ verse: number; text: string }>
+): BibleSlideItem {
+  const firstV = chunk[0].verse;
+  const lastV = chunk[chunk.length - 1].verse;
+  const verseRange = firstV === lastV ? `${firstV}` : `${firstV}-${lastV}`;
+  const slideRef = `${bookAndChapter}:${verseRange} (${transLabel})`;
+
+  // Join verses inline with superscript-style verse numbers so 4-6 verses read smoothly across ~7-8 lines
+  const combinedText = chunk.map((v) => `${v.verse} ${v.text}`).join('  ');
+
   return {
     type: 'custom',
-    heading: referenceTitle,
-    body: scriptureBody,
+    heading: slideRef,
+    body: combinedText,
     position: 'center',
     bgId: '',
     elements: [
       {
         id: `bible-text-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        text: scriptureBody,
+        text: combinedText,
         x: 50,
-        y: 46,
-        width: 82,
-        fontSize: 3.1,
+        y: 44,
+        width: 86,
+        fontSize: 2.65,
         fontFamily: "'Lora', Georgia, serif",
         color: '#FFFFFF',
         bold: false,
@@ -146,11 +169,11 @@ function buildSingleBibleSlide(referenceTitle: string, scriptureBody: string): B
       },
       {
         id: `bible-ref-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        text: referenceTitle,
+        text: slideRef,
         x: 50,
-        y: 82,
+        y: 85,
         width: 70,
-        fontSize: 2.1,
+        fontSize: 1.95,
         fontFamily: "'Jost', sans-serif",
         color: '#93C5FD',
         bold: true,
