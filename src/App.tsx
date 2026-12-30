@@ -36,11 +36,7 @@ const PRESET_BACKGROUNDS = [
   { id: 'white', name: 'Crisp White & Blue', type: 'gradient', className: 'bg-pure-white', isLight: true },
 ];
 
-const SLIDE_FONTS = [
-  { id: 'display', name: 'Modern Display (Jost)', className: 'proj-font-display' },
-  { id: 'sans', name: 'Clean Sans (Inter)', className: 'proj-font-sans' },
-  { id: 'serif', name: 'Classic Serif (Playfair)', className: 'proj-font-serif' },
-  { id: 'mono', name: 'Minimalist Mono', className: 'proj-font-mono' },
+const SLIDE_FONTS = WORSHIP_FONTS;
 ];
 
 function BrandLogo({ size = 28 }: { size?: number }) {
