@@ -1,5 +1,3 @@
-@import url("https://googleapis.com");
-
 :root,
 [data-theme="light"] {
   --bg-page: #dce8f8;
@@ -91,10 +89,10 @@ h3,
 
 .liquid-pill {
   background: var(--surface-subtle);
-  backdrop-filter: blur(14px) saturate(180%);
-  -webkit-backdrop-filter: blur(14px) saturate(180%);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
   border: 1px solid var(--border);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
 }
 
 .liquid-modal {
@@ -106,26 +104,30 @@ h3,
   box-shadow: var(--glass-shadow);
 }
 
-.liquid-pill {
-  background: var(--surface-subtle);
-  backdrop-filter: blur(16px) saturate(160%);
-  -webkit-backdrop-filter: blur(16px) saturate(160%);
-  border: 1px solid var(--border);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
-}
+/* 20 Worship & Presentation Font Classes */
+.proj-font-display { font-family: "Jost", sans-serif; }
+.proj-font-sans { font-family: "Inter", sans-serif; }
+.proj-font-montserrat { font-family: "Montserrat", sans-serif; }
+.proj-font-jakarta { font-family: "Plus Jakarta Sans", sans-serif; }
+.proj-font-dmsans { font-family: "DM Sans", sans-serif; }
+.proj-font-outfit { font-family: "Outfit", sans-serif; }
+.proj-font-poppins { font-family: "Poppins", sans-serif; }
+.proj-font-raleway { font-family: "Raleway", sans-serif; }
 
-.proj-font-display {
-  font-family: "Jost", sans-serif;
-}
-.proj-font-sans {
-  font-family: "Inter", sans-serif;
-}
-.proj-font-serif {
-  font-family: "Playfair Display", Georgia, serif;
-}
-.proj-font-mono {
-  font-family: "Space Mono", monospace;
-}
+.proj-font-oswald { font-family: "Oswald", sans-serif; }
+.proj-font-bebas { font-family: "Bebas Neue", sans-serif; letter-spacing: 0.04em; }
+.proj-font-anton { font-family: "Anton", sans-serif; letter-spacing: 0.02em; }
+.proj-font-barlow { font-family: "Barlow Condensed", sans-serif; }
+.proj-font-syne { font-family: "Syne", sans-serif; }
+
+.proj-font-serif { font-family: "Playfair Display", Georgia, serif; }
+.proj-font-lora { font-family: "Lora", Georgia, serif; }
+.proj-font-merriweather { font-family: "Merriweather", Georgia, serif; }
+.proj-font-cormorant { font-family: "Cormorant Garamond", Georgia, serif; }
+.proj-font-cinzel { font-family: "Cinzel", Georgia, serif; }
+
+.proj-font-caveat { font-family: "Caveat", cursive; }
+.proj-font-mono { font-family: "JetBrains Mono", monospace; }
 
 input,
 textarea,
