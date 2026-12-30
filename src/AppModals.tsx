@@ -778,7 +778,8 @@ export function SetlistModal({
   const [bibleTrans, setBibleTrans] = useState<'web' | 'kjv' | 'asv' | 'bbe'>('web');
   const [bibleLoading, setBibleLoading] = useState(false);
   const [bibleStatus, setBibleStatus] = useState('');
-
+  const safeItems = Array.isArray(items) ? items : [];
+  
   if (!isOpen) return null;
 
   async function handleAddBiblePassage() {
