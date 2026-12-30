@@ -37,7 +37,6 @@ const PRESET_BACKGROUNDS = [
 ];
 
 const SLIDE_FONTS = WORSHIP_FONTS;
-];
 
 function BrandLogo({ size = 28 }: { size?: number }) {
   return (
