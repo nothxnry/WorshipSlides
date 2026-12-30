@@ -1,9 +1,10 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { X, Plus, Film, Type, Check, Sparkles, Settings, Monitor, Scissors, Sun, Moon, Search, Upload, BarChart3, Download, Trash2, Tag } from 'lucide-react';
+import { X, Plus, Film, Type, Check, Sparkles, Settings, Monitor, Scissors, Sun, Moon, Search, Upload, BarChart3, Download, Trash2, Tag, Music } from 'lucide-react';
 import { MotionCanvas } from './MotionCanvas';
 import { MediaBg } from './mediaHelper';
-import { lookupSongMetadataAndLyrics } from './ccliAutoTag';
 import { getProjectionHistory, clearProjectionHistory, getSongLicenses, setSongLicense } from './historyHelper';
+import { lookupSongMetadataAndLyrics } from './ccliAutoTag';
+import { CustomSlideEditor } from './CustomSlideEditor';
 
 export function formatLyricsForSlides(raw: string, maxLines = 4): string {
   if (!raw) return '';
@@ -413,7 +414,6 @@ export function SettingsModal({
               </div>
             </div>
 
-            {/* Record History Toggle (Practice / Rehearsal Mode) */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.85rem 1rem', borderRadius: '0.85rem', border: '1px solid var(--border-outer)', background: 'var(--surface-solid)' }}>
               <div>
                 <div style={{ fontSize: '0.875rem', fontWeight: 600 }}>Record Projection History</div>
@@ -614,7 +614,7 @@ export function SettingsModal({
   );
 }
 
-export function SongModal({ export function SongModal({ title, song, setSong, onSubmit, onClose, submitLabel, maxLinesPerSlide = 4 }: any) {
+export function SongModal({ title, song, setSong, onSubmit, onClose, submitLabel, maxLinesPerSlide = 4 }: any) {
   const [fetching, setFetching] = useState(false);
   const [fetchMsg, setFetchMsg] = useState('');
 
@@ -778,10 +778,8 @@ export function SetlistModal({
   const isSongSelected = (songId: any) =>
     items.some((entry: any) => entry === songId || (entry && typeof entry === 'object' && entry.type === 'song' && entry.id === songId));
 
-  const getSongBg = (songId: any) => {
-    const found = items.find((entry: any) => entry && typeof entry === 'object' && entry.type === 'song' && entry.id === songId);
-    return found?.bgId || '';
-  };
+  const getSongEntry = (songId: any) =>
+    items.find((entry: any) => entry && typeof entry === 'object' && entry.type === 'song' && entry.id === songId);
 
   const toggleSong = (songId: any) => {
     if (isSongSelected(songId)) {
@@ -791,11 +789,11 @@ export function SetlistModal({
     }
   };
 
-  const setSongBg = (songId: any, bgId: string) => {
+  const updateSongEntry = (songId: any, patch: Record<string, any>) => {
     setItems(items.map((entry: any) => {
-      if (entry === songId) return { type: 'song', id: songId, bgId };
+      if (entry === songId) return { type: 'song', id: songId, bgId: '', ...patch };
       if (entry && typeof entry === 'object' && entry.type === 'song' && entry.id === songId) {
-        return { ...entry, bgId };
+        return { ...entry, ...patch };
       }
       return entry;
     }));
@@ -818,7 +816,7 @@ export function SetlistModal({
 
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 40, background: 'rgba(0,0,0,0.45)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
-      <div className="liquid-modal" style={{ borderRadius: '1.35rem', maxWidth: '560px', width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: '1.75rem' }}>
+      <div className="liquid-modal" style={{ borderRadius: '1.35rem', maxWidth: '600px', width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: '1.75rem' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
           <h2 className="font-display" style={{ fontSize: '1.25rem', fontWeight: 700 }}>{modalTitle}</h2>
           <button onClick={onClose} style={{ color: 'var(--muted)' }}><X size={20} /></button>
@@ -829,7 +827,7 @@ export function SetlistModal({
 
           <div>
             <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--muted)', marginBottom: '0.4rem' }}>
-              Songs and Per-Song Backgrounds
+              Songs, Backgrounds & Backing Tracks
             </label>
 
             <div style={{ position: 'relative', marginBottom: '0.5rem' }}>
@@ -843,14 +841,15 @@ export function SetlistModal({
               />
             </div>
 
-            <div style={{ maxHeight: '180px', overflowY: 'auto', border: '1px solid var(--border-outer)', borderRadius: '0.8rem', background: 'var(--surface-solid)' }}>
+            <div style={{ maxHeight: '200px', overflowY: 'auto', border: '1px solid var(--border-outer)', borderRadius: '0.8rem', background: 'var(--surface-solid)' }}>
               {matchingSongs.length === 0 ? (
                 <div style={{ padding: '1rem', textAlign: 'center', fontSize: '0.8rem', color: 'var(--muted)' }}>No matching songs found.</div>
               ) : (
                 matchingSongs.map((song: any) => {
                   const checked = isSongSelected(song.id);
+                  const entry = getSongEntry(song.id);
                   return (
-                    <div key={song.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', padding: '0.55rem 0.85rem', borderBottom: '1px solid var(--border-outer)' }}>
+                    <div key={song.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.45rem', padding: '0.55rem 0.85rem', borderBottom: '1px solid var(--border-outer)', flexWrap: 'wrap' }}>
                       <label style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', cursor: 'pointer', fontSize: '0.85rem', flex: 1 }}>
                         <input
                           type="checkbox"
@@ -862,16 +861,50 @@ export function SetlistModal({
                       </label>
 
                       {checked && (
-                        <select
-                          value={getSongBg(song.id)}
-                          onChange={(e) => setSongBg(song.id, e.target.value)}
-                          style={{ width: 'auto', padding: '0.3rem 0.55rem', fontSize: '0.75rem', borderRadius: '0.5rem' }}
-                        >
-                          <option value="">Default Theme</option>
-                          {presets.map((p: any) => (
-                            <option key={p.id} value={p.id}>{p.name}</option>
-                          ))}
-                        </select>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                          <label
+                            title="Attach audio / pad to play when this song starts"
+                            style={{
+                              padding: '0.28rem 0.5rem',
+                              borderRadius: '0.45rem',
+                              fontSize: '0.72rem',
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                              background: entry?.audioName ? 'rgba(22,163,74,0.14)' : 'var(--accent-soft)',
+                              color: entry?.audioName ? '#16A34A' : 'var(--accent)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '0.25rem',
+                            }}
+                          >
+                            <Music size={12} />
+                            {entry?.audioName ? entry.audioName.slice(0, 10) : 'Audio'}
+                            <input
+                              type="file"
+                              accept="audio/*"
+                              style={{ display: 'none' }}
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                updateSongEntry(song.id, {
+                                  audioUrl: URL.createObjectURL(file),
+                                  audioName: file.name,
+                                });
+                              }}
+                            />
+                          </label>
+
+                          <select
+                            value={entry?.bgId || ''}
+                            onChange={(e) => updateSongEntry(song.id, { bgId: e.target.value })}
+                            style={{ width: 'auto', padding: '0.3rem 0.55rem', fontSize: '0.75rem', borderRadius: '0.5rem' }}
+                          >
+                            <option value="">Default Theme</option>
+                            {presets.map((p: any) => (
+                              <option key={p.id} value={p.id}>{p.name}</option>
+                            ))}
+                          </select>
+                        </div>
                       )}
                     </div>
                   );
@@ -882,7 +915,7 @@ export function SetlistModal({
 
           <div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.45rem', flexWrap: 'wrap', gap: '0.4rem' }}>
-              <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--muted)' }}>Custom Slides and Countdown</label>
+              <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--muted)' }}>Custom Slides (Canva Designer) & Countdown</label>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
                 {CUSTOM_SLIDE_TEMPLATES.map((tpl) => (
                   <button
@@ -907,28 +940,13 @@ export function SetlistModal({
             {items.map((entry: any, idx: number) => {
               if (!entry || typeof entry !== 'object' || entry.type !== 'custom') return null;
               return (
-                <div key={idx} style={{ padding: '0.75rem', borderRadius: '0.8rem', border: '1px solid var(--border-outer)', background: 'var(--surface-solid)', marginBottom: '0.5rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                <div key={idx} style={{ padding: '0.75rem', borderRadius: '0.8rem', border: '1px solid var(--border-outer)', background: 'var(--surface-solid)', marginBottom: '0.6rem', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
                     <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--muted)' }}>
-                      #{idx + 1} {entry.isCountdown ? 'Countdown Slide' : 'Custom Slide'}
+                      #{idx + 1} {entry.isCountdown ? 'Countdown Slide' : 'Custom / Imported Slide'}
                     </span>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
-                      <select
-                        value={entry.position || 'center'}
-                        onChange={(e) => {
-                          const copy = [...items];
-                          copy[idx] = { ...copy[idx], position: e.target.value };
-                          setItems(copy);
-                        }}
-                        style={{ width: 'auto', padding: '0.25rem 0.45rem', fontSize: '0.72rem', borderRadius: '0.45rem' }}
-                      >
-                        <option value="center">Pos: Center</option>
-                        <option value="top">Pos: Top</option>
-                        <option value="bottom-left">Pos: Bottom-Left</option>
-                        <option value="bottom-right">Pos: Bottom-Right</option>
-                      </select>
-
                       <select
                         value={entry.bgId || ''}
                         onChange={(e) => {
@@ -938,6 +956,9 @@ export function SetlistModal({
                         }}
                         style={{ width: 'auto', padding: '0.25rem 0.45rem', fontSize: '0.72rem', borderRadius: '0.45rem' }}
                       >
+                        {(entry.originalBgUrl || entry.originalBgColor) && (
+                          <option value="pptx-original">Original PPTX Background</option>
+                        )}
                         <option value="">Default Theme</option>
                         {presets.map((p: any) => (
                           <option key={p.id} value={p.id}>{p.name}</option>
@@ -952,41 +973,40 @@ export function SetlistModal({
                     </div>
                   </div>
 
-                  <input
-                    placeholder={entry.isCountdown ? 'Countdown Label (e.g. Service Begins In)' : 'Slide Heading (e.g. Communion)'}
-                    value={entry.heading || ''}
-                    onChange={(e) => {
-                      const copy = [...items];
-                      copy[idx] = { ...copy[idx], heading: e.target.value };
-                      setItems(copy);
-                    }}
-                  />
-
                   {entry.isCountdown ? (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <span style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>Duration (minutes):</span>
+                    <>
                       <input
-                        type="number"
-                        min={1}
-                        max={60}
-                        value={Math.round((entry.durationSeconds || 300) / 60)}
+                        placeholder="Countdown Label (e.g. Service Begins In)"
+                        value={entry.heading || ''}
                         onChange={(e) => {
-                          const mins = Math.max(1, Number(e.target.value) || 5);
                           const copy = [...items];
-                          copy[idx] = { ...copy[idx], durationSeconds: mins * 60 };
+                          copy[idx] = { ...copy[idx], heading: e.target.value };
                           setItems(copy);
                         }}
-                        style={{ width: '80px', padding: '0.35rem 0.55rem' }}
                       />
-                    </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        <span style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>Duration (minutes):</span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={60}
+                          value={Math.round((entry.durationSeconds || 300) / 60)}
+                          onChange={(e) => {
+                            const mins = Math.max(1, Number(e.target.value) || 5);
+                            const copy = [...items];
+                            copy[idx] = { ...copy[idx], durationSeconds: mins * 60 };
+                            setItems(copy);
+                          }}
+                          style={{ width: '80px', padding: '0.35rem 0.55rem' }}
+                        />
+                      </div>
+                    </>
                   ) : (
-                    <textarea
-                      rows={2}
-                      placeholder="Slide text..."
-                      value={entry.body || ''}
-                      onChange={(e) => {
+                    <CustomSlideEditor
+                      entry={entry}
+                      onChange={(updatedEntry) => {
                         const copy = [...items];
-                        copy[idx] = { ...copy[idx], body: e.target.value };
+                        copy[idx] = updatedEntry;
                         setItems(copy);
                       }}
                     />
