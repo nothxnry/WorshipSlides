@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { X, Plus, Film, Type, Check, Sparkles, Settings, Monitor, Scissors, Sun, Moon, Search, Upload, BarChart3, Download, Trash2, Tag } from 'lucide-react';
 import { MotionCanvas } from './MotionCanvas';
 import { MediaBg } from './mediaHelper';
+import { lookupSongMetadataAndLyrics } from './ccliAutoTag';
 import { getProjectionHistory, clearProjectionHistory, getSongLicenses, setSongLicense } from './historyHelper';
 
 export function formatLyricsForSlides(raw: string, maxLines = 4): string {
