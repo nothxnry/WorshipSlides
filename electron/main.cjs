@@ -1,4 +1,4 @@
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, screen } = require('electron');
 const { autoUpdater } = require('electron-updater');
 const path = require('path');
 const fs = require('fs');
@@ -15,10 +15,10 @@ function createWindow() {
   const iconPath = getIconPath();
 
   const win = new BrowserWindow({
-    width: 1280,
-    height: 800,
-    minWidth: 960,
-    minHeight: 640,
+    width: 1366,
+    height: 840,
+    minWidth: 1024,
+    minHeight: 680,
     title: 'WorshipSlides',
     icon: iconPath,
     autoHideMenuBar: true,
@@ -31,11 +31,24 @@ function createWindow() {
 
   win.webContents.setWindowOpenHandler(({ frameName }) => {
     if (frameName === 'WorshipSlidesProjector') {
+      const displays = screen.getAllDisplays();
+      const primaryDisplay = screen.getPrimaryDisplay();
+      const externalDisplay = displays.find((d) => d.id !== primaryDisplay.id);
+
+      const bounds = externalDisplay
+        ? externalDisplay.bounds
+        : { x: 80, y: 80, width: 1280, height: 720 };
+
       return {
         action: 'allow',
         overrideBrowserWindowOptions: {
-          width: 1280,
-          height: 720,
+          x: bounds.x,
+          y: bounds.y,
+          width: bounds.width,
+          height: bounds.height,
+          frame: !externalDisplay, // Borderless when on 2nd monitor, windowed if testing on 1 monitor
+          fullscreen: Boolean(externalDisplay),
+          alwaysOnTop: Boolean(externalDisplay),
           title: 'WorshipSlides Projector',
           icon: iconPath,
           autoHideMenuBar: true,
