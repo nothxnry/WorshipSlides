@@ -11,7 +11,6 @@ import { parseCustomMedia } from './mediaHelper';
 import { logProjectedSongs, getSongLicenses, setSongLicense } from './historyHelper';
 import { parsePptxFile, downloadAsPptx } from './pptxHelper';
 import { Music, ListMusic, Settings, LogOut, Sun, Moon, Download } from 'lucide-react';
-import { Music, ListMusic, Settings, LogOut, Sun, Moon, Download } from 'lucide-react';
 // @ts-ignore
 import pkg from '../package.json';
 
@@ -24,6 +23,10 @@ const PRESET_BACKGROUNDS = [
   { id: 'clouds', name: 'Drifting Clouds', type: 'video', url: '', isLight: false },
   { id: 'stars', name: 'Slow Starry Sky', type: 'video', url: '', isLight: false },
   { id: 'waves', name: 'Calm Ocean Waves', type: 'video', url: '', isLight: false },
+  { id: 'bokeh', name: 'Warm Worship Bokeh', type: 'video', url: '', isLight: false },
+  { id: 'aurora', name: 'Northern Aurora', type: 'video', url: '', isLight: false },
+  { id: 'embers', name: 'Floating Embers', type: 'video', url: '', isLight: false },
+  { id: 'dust', name: 'Golden Dust Motes', type: 'video', url: '', isLight: false },
   { id: 'charcoal', name: 'Brushed Charcoal', type: 'gradient', className: 'bg-charcoal-grain', isLight: false },
   { id: 'slate', name: 'Dark Slate Stone', type: 'gradient', className: 'bg-dark-slate-stone', isLight: false },
   { id: 'linen', name: 'Midnight Linen', type: 'gradient', className: 'bg-midnight-linen', isLight: false },
@@ -372,17 +375,22 @@ export default function App() {
     try {
       const slides = await parsePptxFile(file);
       if (slides.length === 0) {
-        alert('No readable text slides were found in that .pptx file.');
+        alert('No readable slides were found in that .pptx file.');
         return;
       }
       const deckName = file.name.replace(/\.pptx$/i, '');
-      const customItems = slides.map((s) => ({
-        type: 'custom',
-        heading: s.title,
-        body: s.body,
-        position: 'center',
-        bgId: '',
-      }));
+      const customItems = slides.map((s) => {
+        const hasOrigBg = Boolean(s.backgroundDataUrl || s.backgroundColor);
+        return {
+          type: 'custom',
+          heading: s.title,
+          body: s.body,
+          position: 'center',
+          originalBgUrl: s.backgroundDataUrl || '',
+          originalBgColor: s.backgroundColor || '',
+          bgId: hasOrigBg ? 'pptx-original' : '',
+        };
+      });
       const { error } = await supabase.from('setlist').insert([{
         title: deckName,
         song_ids: customItems,
@@ -425,9 +433,12 @@ export default function App() {
     const out: Array<{ title: string; body: string; isTitle?: boolean }> = [];
     (setlistItem.song_ids || []).forEach((entry: any) => {
       if (entry && typeof entry === 'object' && entry.type === 'custom') {
+        const bodyText = Array.isArray(entry.elements) && entry.elements.length > 0
+          ? entry.elements.slice(1).map((el: any) => el.text).join('\n')
+          : (entry.isCountdown ? 'Countdown Slide' : (entry.body || ''));
         out.push({
           title: entry.heading || '',
-          body: entry.isCountdown ? 'Countdown Slide' : (entry.body || ''),
+          body: bodyText,
           isTitle: false,
         });
       } else {
@@ -486,11 +497,17 @@ export default function App() {
           title: entry.heading || setlistItem.title,
           heading: entry.heading,
           text: entry.body,
+          elements: entry.elements || undefined,
           isCustomSlide: true,
           isCountdown: Boolean(entry.isCountdown),
           durationSeconds: entry.durationSeconds || 300,
           position: entry.position || 'center',
+          originalBgUrl: entry.originalBgUrl || '',
+          originalBgColor: entry.originalBgColor || '',
           bgId: entry.bgId || '',
+          audioUrl: entry.audioUrl || '',
+          audioName: entry.audioName || '',
+          audioLoop: entry.audioLoop !== false,
         });
       } else {
         const songId = entry && typeof entry === 'object' ? entry.id : entry;
@@ -498,7 +515,13 @@ export default function App() {
         const song = songs.find((s) => s.id === songId);
         if (song) {
           projectedSongs.push(song);
-          slides.push(...buildSlidesForSong(song, bgId));
+          const songSlides = buildSlidesForSong(song, bgId);
+          if (songSlides.length > 0 && (entry?.audioUrl || song.audioUrl)) {
+            songSlides[0].audioUrl = entry?.audioUrl || song.audioUrl;
+            songSlides[0].audioName = entry?.audioName || song.audioName || song.title;
+            songSlides[0].audioLoop = true;
+          }
+          slides.push(...songSlides);
         }
       }
     });
