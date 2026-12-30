@@ -61,11 +61,11 @@ export async function fetchBibleSlides(
   const startV = parsed && parsed[3] ? Number(parsed[3]) : 1;
   const endV = parsed && parsed[4] ? Number(parsed[4]) : (parsed && parsed[3] ? startV : 999);
 
-  // Source 1: bolls.life API (Fast CORS-enabled JSON, supports WEB, KJV, NIV, ESV, NLT, NKJV, ASV)
+  // Source 1: bolls.life API (CORS-enabled JSON for WEB, KJV, ASV, NIV, ESV, NLT)
   if (bookId) {
     try {
       const bollsCode = transUpper === 'BBE' ? 'WEB' : transUpper;
-      const bollsUrl = `https://bolls.life{bollsCode}/${bookId}/${chapter}/`;
+      const bollsUrl = ['https://bolls.life', 'get-text', bollsCode, String(bookId), String(chapter)].join('/') + '/';
       const res = await fetch(bollsUrl);
       if (res.ok) {
         const chapterVerses: Array<{ verse: number; text: string }> = await res.json();
@@ -93,7 +93,7 @@ export async function fetchBibleSlides(
   if (verses.length === 0 && bookId) {
     try {
       const gbTrans = transLower === 'kjv' ? 'kjv' : 'web';
-      const gbUrl = `https://getbible.net{gbTrans}/${bookId}/${chapter}.json`;
+      const gbUrl = ['https://getbible.net', 'v2', gbTrans, String(bookId), `${chapter}.json`].join('/');
       const res = await fetch(gbUrl);
       if (res.ok) {
         const data = await res.json();
@@ -121,7 +121,7 @@ export async function fetchBibleSlides(
   if (verses.length === 0) {
     try {
       const apiTrans = ['web', 'kjv', 'asv', 'bbe'].includes(transLower) ? transLower : 'web';
-      const primaryUrl = `https://bible-api.com{encodeURIComponent(cleanRef)}?translation=${apiTrans}`;
+      const primaryUrl = ['https://bible-api.com', encodeURIComponent(cleanRef)].join('/') + '?translation=' + apiTrans;
       const res = await fetch(primaryUrl);
       if (res.ok) {
         const data = await res.json();
