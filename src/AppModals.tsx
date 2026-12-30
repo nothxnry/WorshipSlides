@@ -5,6 +5,7 @@ import { MediaBg } from './mediaHelper';
 import { getProjectionHistory, clearProjectionHistory, getSongLicenses, setSongLicense } from './historyHelper';
 import { lookupSongMetadataAndLyrics } from './ccliAutoTag';
 import { CustomSlideEditor } from './CustomSlideEditor';
+import { fetchBibleSlides } from './bibleHelper';
 
 export function formatLyricsForSlides(raw: string, maxLines = 4): string {
   if (!raw) return '';
