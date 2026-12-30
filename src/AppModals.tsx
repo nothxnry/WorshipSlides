@@ -614,7 +614,7 @@ export function SettingsModal({
   );
 }
 
-export function SongModal({ title, song, setSong, onSubmit, onClose, submitLabel, maxLinesPerSlide = 4 }: any) {
+export function SongModal({ export function SongModal({ title, song, setSong, onSubmit, onClose, submitLabel, maxLinesPerSlide = 4 }: any) {
   const [fetching, setFetching] = useState(false);
   const [fetchMsg, setFetchMsg] = useState('');
 
@@ -633,34 +633,34 @@ export function SongModal({ title, song, setSong, onSubmit, onClose, submitLabel
     setFetchMsg('');
 
     try {
-      const q = encodeURIComponent(`${song.title.trim()} ${song.artist?.trim() || ''}`.trim());
-      const apiUrl = ['https://lrclib.net', 'api', 'search'].join('/') + '?q=' + q;
-      const res = await fetch(apiUrl);
-      const results = await res.json();
+      const result = await lookupSongMetadataAndLyrics(song.title, song.artist);
 
-      const match = Array.isArray(results)
-        ? results.find((r: any) => r.plainLyrics && r.plainLyrics.trim().length > 20)
-        : null;
-
-      if (match && match.plainLyrics) {
-        const formatted = formatLyricsForSlides(match.plainLyrics, maxLinesPerSlide);
+      if (result.lyrics) {
+        const formatted = formatLyricsForSlides(result.lyrics, maxLinesPerSlide);
         setSong({
           ...song,
-          title: song.title.trim() || match.trackName,
-          artist: song.artist?.trim() || match.artistName || '',
+          title: result.title || song.title,
+          artist: result.artist || song.artist || '',
+          ccliNumber: song.ccliNumber || result.ccliNumber || '',
+          copyright: song.copyright || result.copyright || '',
           lyrics: formatted,
         });
-        setFetchMsg(`Loaded "${match.trackName}" by ${match.artistName}`);
+        const ccliNote = result.ccliNumber ? ` • CCLI #${result.ccliNumber}` : '';
+        setFetchMsg(`Loaded "${result.title}"${ccliNote}`);
       } else if (song.artist?.trim()) {
         const artistEnc = encodeURIComponent(song.artist.trim());
         const titleEnc = encodeURIComponent(song.title.trim());
-        const fallbackUrl = ['https://lyrics.ovh', 'v1', artistEnc, titleEnc].join('/');
-        const fallbackRes = await fetch(fallbackUrl);
+        const fallbackRes = await fetch(`https://lyrics.ovh{artistEnc}/${titleEnc}`);
         const fallbackData = await fallbackRes.json();
 
         if (fallbackData?.lyrics) {
           const formatted = formatLyricsForSlides(fallbackData.lyrics, maxLinesPerSlide);
-          setSong({ ...song, lyrics: formatted });
+          setSong({
+            ...song,
+            ccliNumber: song.ccliNumber || result.ccliNumber || '',
+            copyright: song.copyright || result.copyright || '',
+            lyrics: formatted,
+          });
           setFetchMsg('Lyrics found and split into slides!');
         } else {
           setFetchMsg('No exact match found—check spelling or add artist.');
