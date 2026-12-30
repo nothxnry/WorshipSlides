@@ -11,6 +11,17 @@ export interface PptxSlideData {
   title: string;
   body: string;
   isTitle?: boolean;
+  backgroundDataUrl?: string;
+  backgroundColor?: string;
+}
+
+function uint8ToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
 }
 
 export async function parsePptxFile(file: File): Promise<PptxSlideData[]> {
@@ -29,9 +40,11 @@ export async function parsePptxFile(file: File): Promise<PptxSlideData[]> {
 
   const cdEntries = view.getUint16(eocdOffset + 10, true);
   let cdOffset = view.getUint32(eocdOffset + 16, true);
-
-  const slideFiles: Array<{ num: number; compMethod: number; compSize: number; localOffset: number }> = [];
   const dec = new TextDecoder('utf-8');
+
+  type ZipEntry = { name: string; compMethod: number; compSize: number; localOffset: number };
+  const entriesMap = new Map<string, ZipEntry>();
+  const slideFiles: Array<{ num: number; entry: ZipEntry }> = [];
 
   for (let i = 0; i < cdEntries; i++) {
     if (view.getUint32(cdOffset, true) !== 0x02014b50) break;
@@ -43,35 +56,42 @@ export async function parsePptxFile(file: File): Promise<PptxSlideData[]> {
     const localOffset = view.getUint32(cdOffset + 42, true);
 
     const fileName = dec.decode(bytes.slice(cdOffset + 46, cdOffset + 46 + nameLen));
+    const entry: ZipEntry = { name: fileName, compMethod, compSize, localOffset };
+    entriesMap.set(fileName, entry);
+
     const match = fileName.match(/^ppt\/slides\/slide(\d+)\.xml$/);
     if (match) {
-      slideFiles.push({ num: Number(match[1]), compMethod, compSize, localOffset });
+      slideFiles.push({ num: Number(match[1]), entry });
     }
     cdOffset += 46 + nameLen + extraLen + commentLen;
+  }
+
+  async function readEntryBytes(entry: ZipEntry): Promise<Uint8Array> {
+    const localNameLen = view.getUint16(entry.localOffset + 26, true);
+    const localExtraLen = view.getUint16(entry.localOffset + 28, true);
+    const dataStart = entry.localOffset + 30 + localNameLen + localExtraLen;
+    const rawChunk = bytes.slice(dataStart, dataStart + entry.compSize);
+
+    if (entry.compMethod === 0) return rawChunk;
+    if (entry.compMethod === 8) {
+      const ds = new DecompressionStream('deflate-raw');
+      const writer = ds.writable.getWriter();
+      writer.write(rawChunk);
+      writer.close();
+      const outBuf = await new Response(ds.readable).arrayBuffer();
+      return new Uint8Array(outBuf);
+    }
+    return new Uint8Array();
   }
 
   slideFiles.sort((a, b) => a.num - b.num);
   const extracted: PptxSlideData[] = [];
 
   for (const sf of slideFiles) {
-    const localNameLen = view.getUint16(sf.localOffset + 26, true);
-    const localExtraLen = view.getUint16(sf.localOffset + 28, true);
-    const dataStart = sf.localOffset + 30 + localNameLen + localExtraLen;
-    const rawChunk = bytes.slice(dataStart, dataStart + sf.compSize);
-
-    let xmlText = '';
-    if (sf.compMethod === 0) {
-      xmlText = dec.decode(rawChunk);
-    } else if (sf.compMethod === 8) {
-      const ds = new DecompressionStream('deflate-raw');
-      const writer = ds.writable.getWriter();
-      writer.write(rawChunk);
-      writer.close();
-      const outBuf = await new Response(ds.readable).arrayBuffer();
-      xmlText = dec.decode(outBuf);
-    }
-
+    const xmlText = dec.decode(await readEntryBytes(sf.entry));
     const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
+
+    // 1. Extract Text Paragraphs
     const paragraphs = Array.from(doc.getElementsByTagName('a:p'));
     const lines = paragraphs
       .map((p) =>
@@ -82,10 +102,48 @@ export async function parsePptxFile(file: File): Promise<PptxSlideData[]> {
       )
       .filter(Boolean);
 
-    if (lines.length > 0) {
+    // 2. Extract Slide Background (Image rId or Solid Hex Color)
+    let backgroundDataUrl = '';
+    let backgroundColor = '';
+    const bgNode = doc.getElementsByTagName('p:bg')[0];
+    if (bgNode) {
+      const blip = bgNode.getElementsByTagName('a:blip')[0];
+      const embedId = blip?.getAttribute('r:embed');
+      if (embedId) {
+        const relsEntry = entriesMap.get(`ppt/slides/_rels/slide${sf.num}.xml.rels`);
+        if (relsEntry) {
+          const relsXml = dec.decode(await readEntryBytes(relsEntry));
+          const relsDoc = new DOMParser().parseFromString(relsXml, 'application/xml');
+          const rel = Array.from(relsDoc.getElementsByTagName('Relationship')).find(
+            (r) => r.getAttribute('Id') === embedId
+          );
+          const target = rel?.getAttribute('Target');
+          if (target) {
+            const normalizedPath = target.startsWith('../')
+              ? 'ppt/' + target.slice(3)
+              : `ppt/slides/${target}`;
+            const mediaEntry = entriesMap.get(normalizedPath);
+            if (mediaEntry) {
+              const mediaBytes = await readEntryBytes(mediaEntry);
+              const ext = normalizedPath.split('.').pop()?.toLowerCase() || 'png';
+              const mime = ext === 'jpg' || ext === 'jpeg' ? 'image/jpeg' : `image/${ext}`;
+              backgroundDataUrl = `data:${mime};base64,${uint8ToBase64(mediaBytes)}`;
+            }
+          }
+        }
+      } else {
+        const srgb = bgNode.getElementsByTagName('a:srgbClr')[0];
+        const hex = srgb?.getAttribute('val');
+        if (hex) backgroundColor = `#${hex}`;
+      }
+    }
+
+    if (lines.length > 0 || backgroundDataUrl) {
       extracted.push({
-        title: lines[0],
+        title: lines[0] || '',
         body: lines.slice(1).join('\n'),
+        backgroundDataUrl,
+        backgroundColor,
       });
     }
   }
