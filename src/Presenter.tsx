@@ -1344,7 +1344,7 @@ export function Presenter({
                   <MotionCanvas mode={activeBgInfo.preset.id} />
                 )}
 
-              {!isBlackout && !isCleared && (
+                {!isBlackout && !isCleared && (
                 isBroadcastMode ? (
                   <div
                     className={slideFont?.className || ""}
@@ -1367,7 +1367,7 @@ export function Presenter({
                   >
                     {lowerThirdPreview.main}
                   </div>
-                ) : Array.isArray(slide.elements) && slide.elements.length > 0 ? (
+                ) : Array.isArray(displayedSlide.elements) && displayedSlide.elements.length > 0 ? (
                   <div
                     style={{
                       position: "absolute",
@@ -1377,7 +1377,7 @@ export function Presenter({
                       transition: "opacity 0.15s ease",
                     }}
                   >
-                    {slide.elements.map((el: any) => (
+                    {displayedSlide.elements.map((el: any) => (
                       <div
                         key={el.id}
                         style={{
@@ -1418,11 +1418,11 @@ export function Presenter({
                       textShadow: hasMedia ? "0 2px 10px rgba(0,0,0,0.75)" : "none",
                     }}
                   >
-                    {slide.isCountdown
-                      ? `${slide.heading || "Countdown"}\n${mins}:${secs}`
-                      : slide.isTitleSlide
-                      ? slide.title
-                      : slide.text || slide.heading}
+                    {displayedSlide.isCountdown
+                      ? `${displayedSlide.heading || "Countdown"}\n${mins}:${secs}`
+                      : displayedSlide.isTitleSlide
+                      ? displayedSlide.title
+                      : displayedSlide.text || displayedSlide.heading}
                   </div>
                 )
               )}
