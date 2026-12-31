@@ -705,7 +705,7 @@ export function Presenter({
   });
 
   const videoPresets = presets.filter((p: any) => p.type === "video");
-  const lowerThirdPreview = extractPlainLowerThirdText(slide);
+  const lowerThirdPreview = extractPlainLowerThirdText(displayedSlide);
 
   return (
     <div
