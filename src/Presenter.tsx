@@ -1479,11 +1479,12 @@ export function Presenter({
                 overflow: "hidden",
               }}
             >
-              {nextSlide
-                ? nextSlide.isTitleSlide
-                  ? `Title: ${nextSlide.title}`
-                  : nextSlide.text || nextSlide.heading || "Custom Slide"
+                           {displayedNextSlide
+                ? displayedNextSlide.isTitleSlide
+                  ? `Title: ${displayedNextSlide.title}`
+                  : displayedNextSlide.text || displayedNextSlide.heading || "Custom Slide"
                 : "End of presentation"}
+
             </div>
           </div>
 
