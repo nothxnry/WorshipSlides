@@ -37,6 +37,8 @@ export function Presenter({
   slideFont,
   fontSize,
   fadeEnabled,
+  showCcliFooter = false,
+  churchCcliLicense = "",
 }: any) {
   const [fading, setFading] = useState(false);
   const [visibleIdx, setVisibleIdx] = useState(currentIdx);
@@ -111,11 +113,12 @@ export function Presenter({
   const secs = ("0" + (secondsLeft % 60)).slice(-2);
 
   useEffect(() => {
+    const liveSlide = activeSlideOverride || slides[currentIdx] || slides[0];
     syncProjectorPopup({
       targetWin: popupRef.current,
       onDisconnected: () => setProjectorConnected(false),
-      liveSlide: activeSlideOverride || slides[currentIdx] || slides[0],
-      bgInfo: resolveSlideBg(activeSlideOverride || slides[currentIdx] || slides[0]),
+      liveSlide,
+      bgInfo: resolveSlideBg(liveSlide),
       outputMode,
       uploadedMediaKind,
       overlayDarkness,
@@ -125,6 +128,8 @@ export function Presenter({
       fontSize,
       mins,
       secs,
+      showCcliFooter,
+      churchCcliLicense,
     });
   });
 
@@ -187,6 +192,14 @@ export function Presenter({
 
   const videoPresets = presets.filter((p: any) => p.type === "video");
   const lowerThirdPreview = extractPlainLowerThirdText(displayedSlide, mins, secs);
+  const ccliMiniText = [
+    displayedSlide.title,
+    displayedSlide.copyright,
+    displayedSlide.ccliNumber ? `CCLI #${displayedSlide.ccliNumber}` : "",
+    churchCcliLicense.trim() ? `Lic #${churchCcliLicense.trim()}` : "",
+  ]
+    .filter(Boolean)
+    .join(" • ");
 
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 50, display: "flex", flexDirection: "column", backgroundColor: "#060911", color: "#F8FAFC", userSelect: "none" }}>
@@ -311,6 +324,13 @@ export function Presenter({
                   </div>
                 )
               )}
+
+              {!isBlackout && !isCleared && !isBroadcastMode && showCcliFooter && !displayedSlide.isCustomSlide && !displayedSlide.isCountdown && ccliMiniText && (
+                <div style={{ position: "absolute", left: "0.5rem", right: "0.5rem", bottom: "0.3rem", zIndex: 12, fontSize: "0.46rem", opacity: 0.75, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", textShadow: hasMedia ? "0 1px 4px rgba(0,0,0,0.85)" : "none", pointerEvents: "none" }}>
+                  {ccliMiniText}
+                </div>
+              )}
+
               {isBlackout && <div style={{ position: "absolute", inset: 0, zIndex: 20, background: "#000", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.72rem", fontWeight: 700, color: "#EF4444" }}>BLACKOUT ACTIVE</div>}
             </div>
           </div>
