@@ -80,6 +80,11 @@ export function Presenter({
   const [projectorConnected, setProjectorConnected] = useState(false);
   const [liveBgOverride, setLiveBgOverride] = useState<string>("");
   const [outputMode, setOutputMode] = useState<OutputMode>("fullscreen");
+  const [quickInput, setQuickInput] = useState<string>("");
+  const [quickSlides, setQuickSlides] = useState<any[] | null>(null);
+  const [quickIdx, setQuickIdx] = useState<number>(0);
+  const [quickLoading, setQuickLoading] = useState<boolean>(false);
+
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [audioTrackName, setAudioTrackName] = useState<string>("");
