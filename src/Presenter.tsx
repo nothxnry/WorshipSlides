@@ -111,6 +111,42 @@ export function Presenter({
 
   const slide = slides[visibleIdx] || slides[0];
   const nextSlide = slides[currentIdx + 1] || null;
+    const activeSlideOverride = quickSlides && quickSlides.length > 0 ? quickSlides[quickIdx] : null;
+  const displayedSlide = activeSlideOverride || slide;
+  const displayedNextSlide = activeSlideOverride
+    ? (quickSlides![quickIdx + 1] || slide)
+    : nextSlide;
+
+  async function handleQuickProject(e: React.FormEvent) {
+    e.preventDefault();
+    const q = quickInput.trim();
+    if (!q) return;
+
+    // Detect if input looks like a Bible reference (e.g. "John 3:16" or "Psalm 23")
+    const looksLikeBible = /^[1-3]?\s*[a-zA-Z\s]+\s+\d+(?::\d+(?:-\d+)?)?$/.test(q);
+    if (looksLikeBible) {
+      setQuickLoading(true);
+      try {
+        const { slides: bSlides } = await fetchBibleSlides(q, "web", 380);
+        setQuickSlides(bSlides);
+        setQuickIdx(0);
+        setIsBlackout(false);
+        setIsCleared(false);
+      } catch {
+        // Fallback to projecting raw text if book name wasn't matched
+        setQuickSlides([{ type: "custom", heading: "", text: q, isCustomSlide: true }]);
+        setQuickIdx(0);
+      } finally {
+        setQuickLoading(false);
+      }
+    } else {
+      setQuickSlides([{ type: "custom", heading: "", text: q, isCustomSlide: true }]);
+      setQuickIdx(0);
+      setIsBlackout(false);
+      setIsCleared(false);
+    }
+  }
+
 
   useEffect(() => {
     const activeSlide = slides[currentIdx];
