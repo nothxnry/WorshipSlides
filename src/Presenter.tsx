@@ -200,7 +200,7 @@ export function Presenter({
     return { mode: "preset", preset: defaultBg };
   }
 
-  const activeBgInfo = resolveSlideBg(slide);
+  const activeBgInfo = resolveSlideBg(displayedSlide);
   const isBroadcastMode = outputMode !== "fullscreen";
   const hasMedia =
     !isBroadcastMode &&
