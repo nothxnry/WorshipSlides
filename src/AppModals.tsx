@@ -790,7 +790,7 @@ export function SetlistModal({
     setBibleLoading(true);
     setBibleStatus('');
     try {
-      const { referenceLabel, slides } = await fetchBibleSlides(bibleRef, bibleTrans, 2);
+      const { referenceLabel, slides } = await fetchBibleSlides(bibleRef, bibleTrans,);
       setItems([...items, ...slides]);
       setBibleRef('');
       setBibleStatus(`Added ${slides.length} slide${slides.length === 1 ? '' : 's'} for ${referenceLabel}`);
