@@ -10,8 +10,8 @@ import { Presenter } from './Presenter';
 import { parseCustomMedia } from './mediaHelper';
 import { logProjectedSongs, getSongLicenses, setSongLicense } from './historyHelper';
 import { parsePptxFile, downloadAsPptx } from './pptxHelper';
-import { Music, ListMusic, Settings, LogOut, Sun, Moon, Download } from 'lucide-react';
 import { WORSHIP_FONTS } from './fonts';
+import { Music, ListMusic, Settings, LogOut, Sun, Moon, Download } from 'lucide-react';
 // @ts-ignore
 import pkg from '../package.json';
 
@@ -114,6 +114,13 @@ export default function App() {
   const [recordHistory, setRecordHistory] = useState<boolean>(() => {
     return localStorage.getItem('ws_record_history') !== 'false';
   });
+  const [showCcliFooter, setShowCcliFooter] = useState<boolean>(() => {
+    return localStorage.getItem('ws_show_ccli_footer') === 'true';
+  });
+  const [churchCcliLicense, setChurchCcliLicense] = useState<string>(() => {
+    return localStorage.getItem('ws_church_ccli_license') || '';
+  });
+
   const [selectedBg, setSelectedBg] = useState<any>(PRESET_BACKGROUNDS[0]);
   const [customMediaUrl, setCustomMediaUrl] = useState('');
   const [uploadedMediaKind, setUploadedMediaKind] = useState<'video' | 'image' | ''>('');
@@ -166,6 +173,11 @@ export default function App() {
   useEffect(() => {
     localStorage.setItem('ws_record_history', String(recordHistory));
   }, [recordHistory]);
+
+  useEffect(() => {
+    localStorage.setItem('ws_show_ccli_footer', String(showCcliFooter));
+    localStorage.setItem('ws_church_ccli_license', churchCcliLicense);
+  }, [showCcliFooter, churchCcliLicense]);
 
   useEffect(() => {
     supabase.auth.getSession().then((res: any) => setSession(res?.data?.session || null));
@@ -468,9 +480,21 @@ export default function App() {
 
   function buildSlidesForSong(song: any, bgId = '') {
     const effectiveBgId = bgId || songBgMap[song.id] || '';
+    const licenses = getSongLicenses();
+    const meta = licenses[song.id] || licenses[song.title] || {};
+    const ccliNumber = song.ccliNumber || meta.ccliNumber || '';
+    const copyright = song.copyright || meta.copyright || '';
+
     const slides: any[] = [];
     if (showTitleSlides) {
-      slides.push({ title: song.title, subtitle: song.artist || '', isTitleSlide: true, bgId: effectiveBgId });
+      slides.push({
+        title: song.title,
+        subtitle: song.artist || '',
+        isTitleSlide: true,
+        bgId: effectiveBgId,
+        ccliNumber,
+        copyright,
+      });
     }
     const formatted = formatLyricsForSlides(song.lyrics || '', maxLinesPerSlide);
     formatted
@@ -478,7 +502,14 @@ export default function App() {
       .map((s: string) => s.trim())
       .filter(Boolean)
       .forEach((stanza: string) => {
-        slides.push({ title: song.title, text: stanza, isTitleSlide: false, bgId: effectiveBgId });
+        slides.push({
+          title: song.title,
+          text: stanza,
+          isTitleSlide: false,
+          bgId: effectiveBgId,
+          ccliNumber,
+          copyright,
+        });
       });
     return slides;
   }
@@ -565,6 +596,8 @@ export default function App() {
         slideFont={slideFont}
         fontSize={fontSize}
         fadeEnabled={fadeEnabled}
+        showCcliFooter={showCcliFooter}
+        churchCcliLicense={churchCcliLicense}
       />
     );
   }
@@ -945,6 +978,10 @@ export default function App() {
         setFadeEnabled={setFadeEnabled}
         recordHistory={recordHistory}
         setRecordHistory={setRecordHistory}
+        showCcliFooter={showCcliFooter}
+        setShowCcliFooter={setShowCcliFooter}
+        churchCcliLicense={churchCcliLicense}
+        setChurchCcliLicense={setChurchCcliLicense}
         songs={songs}
       />
 
