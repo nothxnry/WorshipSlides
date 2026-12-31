@@ -357,8 +357,8 @@ export function Presenter({
     const doc = targetWin.document;
     const root = doc.getElementById("ws-proj-root");
     if (!root) return;
-
-    const liveSlide = slides[currentIdx] || slides[0];
+  
+    const liveSlide = activeSlideOverride || slides[currentIdx] || slides[0];
     const bgInfo = resolveSlideBg(liveSlide);
     const isBroadcast = outputMode !== "fullscreen";
 
