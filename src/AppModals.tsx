@@ -37,7 +37,9 @@ export function SettingsModal({
   overlayDarkness, slideFont, setSlideFont, fonts, fontSize, setFontSize,
   hasMediaBackground, hasValidCustomMedia,
   theme, setTheme, maxLinesPerSlide, setMaxLinesPerSlide, showTitleSlides, setShowTitleSlides,
-  fadeEnabled, setFadeEnabled, recordHistory, setRecordHistory, songs = []
+  fadeEnabled, setFadeEnabled, recordHistory, setRecordHistory,
+  showCcliFooter, setShowCcliFooter, churchCcliLicense, setChurchCcliLicense,
+  songs = []
 }: any) {
   const [settingsTab, setSettingsTab] = useState<'projection' | 'general' | 'ccli' | 'details'>('projection');
   const [uploadedFileName, setUploadedFileName] = useState('');
@@ -466,9 +468,40 @@ export function SettingsModal({
                 {fadeEnabled ? 'On' : 'Off'}
               </button>
             </div>
+
+            <div style={{ padding: '0.85rem 1rem', borderRadius: '0.85rem', border: '1px solid var(--border-outer)', background: 'var(--surface-solid)', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                <div>
+                  <div style={{ fontSize: '0.875rem', fontWeight: 600 }}>On-Screen CCLI Copyright Footer</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>Show song copyright & CCLI numbers at bottom of slides</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowCcliFooter(!showCcliFooter)}
+                  style={{
+                    padding: '0.4rem 0.85rem', borderRadius: '0.6rem', fontSize: '0.8rem', fontWeight: 600,
+                    background: showCcliFooter ? 'var(--accent)' : 'var(--surface-subtle)',
+                    color: showCcliFooter ? 'var(--accent-text)' : 'var(--muted)'
+                  }}
+                >
+                  {showCcliFooter ? 'Enabled' : 'Off'}
+                </button>
+              </div>
+
+              {showCcliFooter && (
+                <input
+                  type="text"
+                  placeholder="Your Church CCLI License # (optional, e.g. 123456)"
+                  value={churchCcliLicense || ''}
+                  onChange={(e) => setChurchCcliLicense(e.target.value)}
+                  style={{ padding: '0.45rem 0.75rem', fontSize: '0.8rem' }}
+                />
+              )}
+            </div>
           </div>
         ) : (
-          <div>
+
+                <div>
             <div
               className={!hasMediaBackground ? selectedBg.className : ''}
               style={{
@@ -554,9 +587,9 @@ export function SettingsModal({
 
             <div style={{ marginBottom: '1.25rem' }}>
               <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', fontWeight: 600, color: 'var(--muted)', marginBottom: '0.5rem' }}>
-                <Type size={14} /> Slideshow Font Style
+                <Type size={14} /> Slideshow Font Style ({fonts.length} Fonts)
               </label>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.5rem' }}>
+              <div style={{ maxHeight: '175px', overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.45rem', paddingRight: '0.2rem' }}>
                 {fonts.map((f: any) => {
                   const isSelected = slideFont.id === f.id;
                   return (
@@ -566,10 +599,10 @@ export function SettingsModal({
                       onClick={() => setSlideFont(f)}
                       className={f.className}
                       style={{
-                        padding: '0.55rem 0.75rem', borderRadius: '0.75rem',
+                        padding: '0.5rem 0.7rem', borderRadius: '0.7rem',
                         border: isSelected ? '1.5px solid var(--accent)' : '1px solid var(--border-outer)',
                         background: isSelected ? 'var(--accent-soft)' : 'var(--surface-solid)',
-                        fontSize: '0.825rem', fontWeight: 600, textAlign: 'left',
+                        fontSize: '0.82rem', fontWeight: 600, textAlign: 'left',
                         display: 'flex', alignItems: 'center', justifyContent: 'space-between'
                       }}
                     >
@@ -761,7 +794,6 @@ export function SongModal({ title, song, setSong, onSubmit, onClose, submitLabel
   );
 }
 
-
 const CUSTOM_SLIDE_TEMPLATES = [
   { label: 'Countdown (5m)', heading: 'Service Begins In', body: '', isCountdown: true, durationSeconds: 300 },
   { label: 'Communion', heading: 'Communion', body: 'This is My body, broken for you.\nDo this in remembrance of Me.\n\n1 Corinthians 11:24' },
@@ -778,8 +810,8 @@ export function SetlistModal({
   const [bibleTrans, setBibleTrans] = useState<'web' | 'kjv' | 'asv' | 'bbe'>('web');
   const [bibleLoading, setBibleLoading] = useState(false);
   const [bibleStatus, setBibleStatus] = useState('');
+
   const safeItems = Array.isArray(items) ? items : [];
-  
   if (!isOpen) return null;
 
   async function handleAddBiblePassage() {
@@ -790,8 +822,8 @@ export function SetlistModal({
     setBibleLoading(true);
     setBibleStatus('');
     try {
-      const { referenceLabel, slides } = await fetchBibleSlides(bibleRef, bibleTrans,);
-      setItems([...items, ...slides]);
+      const { referenceLabel, slides } = await fetchBibleSlides(bibleRef, bibleTrans, 380);
+      setItems([...safeItems, ...slides]);
       setBibleRef('');
       setBibleStatus(`Added ${slides.length} slide${slides.length === 1 ? '' : 's'} for ${referenceLabel}`);
     } catch (err: any) {
@@ -802,21 +834,21 @@ export function SetlistModal({
   }
 
   const isSongSelected = (songId: any) =>
-    items.some((entry: any) => entry === songId || (entry && typeof entry === 'object' && entry.type === 'song' && entry.id === songId));
+    safeItems.some((entry: any) => entry === songId || (entry && typeof entry === 'object' && entry.type === 'song' && entry.id === songId));
 
   const getSongEntry = (songId: any) =>
-    items.find((entry: any) => entry && typeof entry === 'object' && entry.type === 'song' && entry.id === songId);
+    safeItems.find((entry: any) => entry && typeof entry === 'object' && entry.type === 'song' && entry.id === songId);
 
   const toggleSong = (songId: any) => {
     if (isSongSelected(songId)) {
-      setItems(items.filter((entry: any) => !(entry === songId || (entry && typeof entry === 'object' && entry.type === 'song' && entry.id === songId))));
+      setItems(safeItems.filter((entry: any) => !(entry === songId || (entry && typeof entry === 'object' && entry.type === 'song' && entry.id === songId))));
     } else {
-      setItems([...items, { type: 'song', id: songId, bgId: '' }]);
+      setItems([...safeItems, { type: 'song', id: songId, bgId: '' }]);
     }
   };
 
   const updateSongEntry = (songId: any, patch: Record<string, any>) => {
-    setItems(items.map((entry: any) => {
+    setItems(safeItems.map((entry: any) => {
       if (entry === songId) return { type: 'song', id: songId, bgId: '', ...patch };
       if (entry && typeof entry === 'object' && entry.type === 'song' && entry.id === songId) {
         return { ...entry, ...patch };
@@ -827,8 +859,8 @@ export function SetlistModal({
 
   const moveItem = (index: number, dir: -1 | 1) => {
     const target = index + dir;
-    if (target < 0 || target >= items.length) return;
-    const copy = [...items];
+    if (target < 0 || target >= safeItems.length) return;
+    const copy = [...safeItems];
     const tmp = copy[index];
     copy[index] = copy[target];
     copy[target] = tmp;
@@ -866,7 +898,7 @@ export function SetlistModal({
             <div style={{ display: 'grid', gridTemplateColumns: '1fr auto auto', gap: '0.45rem' }}>
               <input
                 type="text"
-                placeholder="e.g. Psalm 23:1-4 or John 3:16"
+                placeholder="e.g. Psalm 23 or John 3:16-17"
                 value={bibleRef}
                 onChange={(e) => setBibleRef(e.target.value)}
                 onKeyDown={(e) => {
@@ -998,7 +1030,7 @@ export function SetlistModal({
                   <button
                     key={tpl.label}
                     type="button"
-                    onClick={() => setItems([...items, { type: 'custom', ...tpl, position: 'center', bgId: '' }])}
+                    onClick={() => setItems([...safeItems, { type: 'custom', ...tpl, position: 'center', bgId: '' }])}
                     style={{ fontSize: '0.72rem', fontWeight: 600, padding: '0.25rem 0.55rem', borderRadius: '0.45rem', background: 'var(--accent-soft)', color: 'var(--accent)' }}
                   >
                     + {tpl.label}
@@ -1006,7 +1038,7 @@ export function SetlistModal({
                 ))}
                 <button
                   type="button"
-                  onClick={() => setItems([...items, { type: 'custom', heading: '', body: '', position: 'center', bgId: '' }])}
+                  onClick={() => setItems([...safeItems, { type: 'custom', heading: '', body: '', position: 'center', bgId: '' }])}
                   style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--ink)', padding: '0.25rem 0.55rem', borderRadius: '0.45rem', border: '1px solid var(--border-outer)', display: 'flex', alignItems: 'center', gap: '0.2rem' }}
                 >
                   <Plus size={12} /> Blank Slide
@@ -1014,7 +1046,7 @@ export function SetlistModal({
               </div>
             </div>
 
-            {items.map((entry: any, idx: number) => {
+            {safeItems.map((entry: any, idx: number) => {
               if (!entry || typeof entry !== 'object' || entry.type !== 'custom') return null;
               return (
                 <div key={idx} style={{ padding: '0.75rem', borderRadius: '0.8rem', border: '1px solid var(--border-outer)', background: 'var(--surface-solid)', marginBottom: '0.6rem', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
@@ -1027,7 +1059,7 @@ export function SetlistModal({
                       <select
                         value={entry.bgId || ''}
                         onChange={(e) => {
-                          const copy = [...items];
+                          const copy = [...safeItems];
                           copy[idx] = { ...copy[idx], bgId: e.target.value };
                           setItems(copy);
                         }}
@@ -1043,8 +1075,8 @@ export function SetlistModal({
                       </select>
 
                       <button type="button" onClick={() => moveItem(idx, -1)} disabled={idx === 0} style={{ padding: '0.2rem', opacity: idx === 0 ? 0.3 : 1 }}>Up</button>
-                      <button type="button" onClick={() => moveItem(idx, 1)} disabled={idx === items.length - 1} style={{ padding: '0.2rem', opacity: idx === items.length - 1 ? 0.3 : 1 }}>Down</button>
-                      <button type="button" onClick={() => setItems(items.filter((_: any, i: number) => i !== idx))} style={{ color: '#EF4444' }}>
+                      <button type="button" onClick={() => moveItem(idx, 1)} disabled={idx === safeItems.length - 1} style={{ padding: '0.2rem', opacity: idx === safeItems.length - 1 ? 0.3 : 1 }}>Down</button>
+                      <button type="button" onClick={() => setItems(safeItems.filter((_: any, i: number) => i !== idx))} style={{ color: '#EF4444' }}>
                         <X size={14} />
                       </button>
                     </div>
@@ -1056,7 +1088,7 @@ export function SetlistModal({
                         placeholder="Countdown Label (e.g. Service Begins In)"
                         value={entry.heading || ''}
                         onChange={(e) => {
-                          const copy = [...items];
+                          const copy = [...safeItems];
                           copy[idx] = { ...copy[idx], heading: e.target.value };
                           setItems(copy);
                         }}
@@ -1070,7 +1102,7 @@ export function SetlistModal({
                           value={Math.round((entry.durationSeconds || 300) / 60)}
                           onChange={(e) => {
                             const mins = Math.max(1, Number(e.target.value) || 5);
-                            const copy = [...items];
+                            const copy = [...safeItems];
                             copy[idx] = { ...copy[idx], durationSeconds: mins * 60 };
                             setItems(copy);
                           }}
@@ -1082,7 +1114,7 @@ export function SetlistModal({
                     <CustomSlideEditor
                       entry={entry}
                       onChange={(updatedEntry) => {
-                        const copy = [...items];
+                        const copy = [...safeItems];
                         copy[idx] = updatedEntry;
                         setItems(copy);
                       }}
@@ -1101,3 +1133,4 @@ export function SetlistModal({
     </div>
   );
 }
+
