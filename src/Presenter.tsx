@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { MotionCanvas } from "./MotionCanvas";
 import { MediaBg, parseCustomMedia } from "./mediaHelper";
+import { fetchBibleSlides } from "./bibleHelper";
 
 export type OutputMode = "fullscreen" | "lower-third" | "chroma-green";
 
