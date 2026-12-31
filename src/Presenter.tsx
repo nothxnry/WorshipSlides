@@ -762,6 +762,103 @@ export function Presenter({
             }}
           >
             Slide {currentIdx + 1} of {slides.length}
+                    {/* SPONTANEOUS QUICK-BIBLE / QUICK-TEXT LIVE BAR */}
+        <form
+          onSubmit={handleQuickProject}
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: "0.35rem",
+            flex: "1 1 240px",
+            maxWidth: "370px",
+          }}
+        >
+          <input
+            type="text"
+            placeholder="Instant Bible (e.g. Psalm 23) or text..."
+            value={quickInput}
+            onChange={(e) => setQuickInput(e.target.value)}
+            style={{
+              padding: "0.35rem 0.7rem",
+              fontSize: "0.78rem",
+              borderRadius: "0.55rem",
+              background: "rgba(255,255,255,0.08)",
+              border: "1px solid rgba(255,255,255,0.14)",
+              color: "#FFFFFF",
+            }}
+          />
+          <button
+            type="submit"
+            disabled={quickLoading}
+            style={{
+              padding: "0.36rem 0.65rem",
+              borderRadius: "0.55rem",
+              fontSize: "0.75rem",
+              fontWeight: 700,
+              background: "#2563EB",
+              color: "#FFFFFF",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {quickLoading ? "..." : "Flash"}
+          </button>
+
+          {quickSlides && (
+            <div style={{ display: "flex", alignItems: "center", gap: "0.25rem" }}>
+              {quickSlides.length > 1 && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setQuickIdx((i) => Math.max(0, i - 1))}
+                    disabled={quickIdx === 0}
+                    style={{
+                      padding: "0.28rem",
+                      borderRadius: "0.4rem",
+                      background: "rgba(255,255,255,0.1)",
+                      color: "#fff",
+                      opacity: quickIdx === 0 ? 0.35 : 1,
+                    }}
+                  >
+                    <ChevronLeft size={13} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setQuickIdx((i) => Math.min(quickSlides.length - 1, i + 1))}
+                    disabled={quickIdx === quickSlides.length - 1}
+                    style={{
+                      padding: "0.28rem",
+                      borderRadius: "0.4rem",
+                      background: "rgba(255,255,255,0.1)",
+                      color: "#fff",
+                      opacity: quickIdx === quickSlides.length - 1 ? 0.35 : 1,
+                    }}
+                  >
+                    <ChevronRight size={13} />
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setQuickSlides(null);
+                  setQuickInput("");
+                }}
+                style={{
+                  padding: "0.34rem 0.6rem",
+                  borderRadius: "0.55rem",
+                  fontSize: "0.74rem",
+                  fontWeight: 700,
+                  background: "#F59E0B",
+                  color: "#09090B",
+                  whiteSpace: "nowrap",
+                }}
+              >
+                Resume Setlist
+              </button>
+            </div>
+          )}
+        </form>
+
           </span>
         </div>
 
