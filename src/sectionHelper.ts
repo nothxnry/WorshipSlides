@@ -14,48 +14,86 @@ export function getSectionBadgeColor(label: string): string {
   return '#3B82F6'; // Royal Blue (Verse)
 }
 
+function normalizeStanzaForMatch(lines: string[]): string {
+  return lines
+    .join(' ')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
 export function splitLyricsWithSections(raw: string, maxLines = 4): ParsedSectionSlide[] {
   if (!raw) return [];
 
   const lines = raw.split('\r\n').join('\n').split('\n');
-  const groups: Array<{ label: string; lines: string[] }> = [];
-  let currentLabel = 'Verse 1';
+  const groups: Array<{ label: string; explicit: boolean; lines: string[] }> = [];
+  let currentLabel = '';
+  let currentExplicit = false;
   let currentLines: string[] = [];
-  let verseCounter = 1;
 
   const flushGroup = () => {
     const trimmed = currentLines.map((l) => l.trim()).filter(Boolean);
     if (trimmed.length > 0) {
-      groups.push({ label: currentLabel, lines: trimmed });
+      groups.push({ label: currentLabel, explicit: currentExplicit, lines: trimmed });
     }
     currentLines = [];
   };
 
   for (const line of lines) {
     const trimmed = line.trim();
-    const headerMatch = trimmed.match(/^\[([^\]]+)\]$/);
-    if (headerMatch) {
+    // Match [Verse 1], [Chorus], or "Chorus:" / "Verse 1:" on its own line
+    const bracketMatch = trimmed.match(/^\[([^\]]+)\]$/);
+    const colonMatch = trimmed.match(/^(verse\s*\d*|chorus|pre-?chorus|bridge|tag|outro|intro)\s*:?$/i);
+
+    if (bracketMatch || colonMatch) {
       flushGroup();
-      currentLabel = headerMatch[1].trim();
+      currentLabel = (bracketMatch ? bracketMatch[1] : colonMatch![1]).trim();
+      currentExplicit = true;
       continue;
     }
+
     if (!trimmed) {
       flushGroup();
-      // If no explicit bracket tag was used, auto-increment verse label on blank lines
-      if (!raw.includes('[')) {
-        verseCounter += 1;
-        currentLabel = `Slide ${verseCounter}`;
+      if (!currentExplicit) {
+        currentLabel = '';
       }
       continue;
     }
+
     currentLines.push(trimmed);
   }
   flushGroup();
 
-  // If raw lyrics had no brackets at all, label first group "Slide 1"
-  if (!raw.includes('[') && groups.length > 0) {
-    groups[0].label = 'Slide 1';
-  }
+  // Smart auto-detection for stanzas without explicit [Section] headers:
+  // Any stanza that repeats 2+ times is automatically identified as the Chorus!
+  const freqMap = new Map<string, number>();
+  groups.forEach((g) => {
+    if (!g.explicit) {
+      const sig = normalizeStanzaForMatch(g.lines);
+      if (sig.length > 8) {
+        freqMap.set(sig, (freqMap.get(sig) || 0) + 1);
+      }
+    }
+  });
+
+  let verseNum = 1;
+  let chorusSeen = false;
+  groups.forEach((g, idx) => {
+    if (g.explicit && g.label) return;
+    const sig = normalizeStanzaForMatch(g.lines);
+    const count = freqMap.get(sig) || 1;
+
+    if (count >= 2) {
+      g.label = 'Chorus';
+      chorusSeen = true;
+    } else if (chorusSeen && idx >= groups.length - 2 && verseNum >= 3 && idx < groups.length - 1) {
+      g.label = 'Bridge';
+    } else {
+      g.label = `Verse ${verseNum}`;
+      verseNum += 1;
+    }
+  });
 
   const out: ParsedSectionSlide[] = [];
   groups.forEach((g) => {
