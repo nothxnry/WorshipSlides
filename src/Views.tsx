@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Plus,
   Play,
@@ -11,6 +11,8 @@ import {
   Upload,
   Download,
   Package,
+  ChevronDown,
+  Palette,
 } from 'lucide-react';
 import { formatLyricsForSlides } from './AppModals';
 import { getSongLicenses } from './historyHelper';
@@ -37,16 +39,17 @@ export function SetlistsView({
 }: any) {
   const pptxInputRef = useRef<HTMLInputElement | null>(null);
   const worshipInputRef = useRef<HTMLInputElement | null>(null);
+  const [importMenuOpen, setImportMenuOpen] = useState(false);
 
   return (
-    <div>
+    <div onClick={() => importMenuOpen && setImportMenuOpen(false)}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.75rem', flexWrap: 'wrap', gap: '0.75rem' }}>
         <div>
           <h1 className="font-display" style={{ fontSize: '1.65rem', fontWeight: 700 }}>Service Setlists</h1>
           <p style={{ fontSize: '0.875rem', color: 'var(--muted)' }}>Organize songs, Bible passages, countdowns & custom slides</p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <input
             ref={pptxInputRef}
             type="file"
@@ -70,24 +73,87 @@ export function SetlistsView({
             }}
           />
 
-          <button
-            type="button"
-            onClick={() => worshipInputRef.current?.click()}
-            className="liquid-pill"
-            title="Load a portable offline .worship service bundle"
-            style={{ padding: '0.6rem 0.95rem', borderRadius: '0.8rem', fontSize: '0.82rem', fontWeight: 600, color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}
-          >
-            <Package size={15} color="var(--accent)" /> Import .worship
-          </button>
+          <div style={{ position: 'relative' }} onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              onClick={() => setImportMenuOpen((o) => !o)}
+              className="liquid-pill"
+              style={{
+                padding: '0.62rem 0.95rem',
+                borderRadius: '0.8rem',
+                fontSize: '0.85rem',
+                fontWeight: 600,
+                color: 'var(--ink)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.4rem',
+              }}
+            >
+              <Upload size={15} /> Import <ChevronDown size={14} style={{ opacity: 0.7 }} />
+            </button>
 
-          <button
-            type="button"
-            onClick={() => pptxInputRef.current?.click()}
-            className="liquid-pill"
-            style={{ padding: '0.6rem 0.95rem', borderRadius: '0.8rem', fontSize: '0.82rem', fontWeight: 600, color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: '0.4rem' }}
-          >
-            <Upload size={15} /> Import .pptx
-          </button>
+            {importMenuOpen && (
+              <div
+                className="liquid-modal"
+                style={{
+                  position: 'absolute',
+                  right: 0,
+                  top: 'calc(100% + 0.4rem)',
+                  zIndex: 50,
+                  minWidth: '220px',
+                  borderRadius: '0.9rem',
+                  padding: '0.35rem',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.15rem',
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setImportMenuOpen(false);
+                    worshipInputRef.current?.click();
+                  }}
+                  style={{
+                    width: '100%',
+                    padding: '0.55rem 0.75rem',
+                    borderRadius: '0.6rem',
+                    fontSize: '0.82rem',
+                    fontWeight: 600,
+                    color: 'var(--accent)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                    textAlign: 'left',
+                  }}
+                >
+                  <Package size={15} /> Offline Bundle (.worship)
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setImportMenuOpen(false);
+                    pptxInputRef.current?.click();
+                  }}
+                  style={{
+                    width: '100%',
+                    padding: '0.55rem 0.75rem',
+                    borderRadius: '0.6rem',
+                    fontSize: '0.82rem',
+                    fontWeight: 500,
+                    color: 'var(--ink)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                    textAlign: 'left',
+                  }}
+                >
+                  <Upload size={15} /> PowerPoint Deck (.pptx)
+                </button>
+              </div>
+            )}
+          </div>
 
           <button
             type="button"
@@ -104,7 +170,7 @@ export function SetlistsView({
           <ListMusic size={34} color="var(--muted)" style={{ margin: '0 auto 0.75rem' }} />
           <p style={{ fontWeight: 600, marginBottom: '0.25rem' }}>No setlists yet</p>
           <p style={{ fontSize: '0.85rem', color: 'var(--muted)' }}>
-            Create a Sunday service, import a PowerPoint (.pptx), or load an offline .worship bundle.
+            Create a Sunday service or click Import to load a .worship bundle or PowerPoint (.pptx).
           </p>
         </div>
       ) : (
@@ -225,7 +291,7 @@ export function SetlistsView({
                 </div>
 
                 {entries.length > 0 && (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', paddingTop: '0.6rem', borderTop: '1px solid var(--border-outer)' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', paddingTop: '0.55rem', borderTop: '1px solid var(--border-outer)' }}>
                     {entries.map((entry: any, idx: number) => {
                       const isCustom = entry && typeof entry === 'object' && entry.type === 'custom';
                       const songId = !isCustom ? (entry && typeof entry === 'object' ? entry.id : entry) : null;
@@ -234,27 +300,68 @@ export function SetlistsView({
                         ? (entry.isCountdown ? `Timer: ${entry.heading || 'Countdown'}` : (entry.heading || entry.body?.slice(0, 36) || 'Custom Slide'))
                         : (song?.title || 'Unknown Song');
                       const itemBgId = (entry && typeof entry === 'object' ? entry.bgId : '') || '';
+                      const hasCustomTheme = Boolean(itemBgId);
 
                       return (
-                        <div key={idx} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', fontSize: '0.82rem', padding: '0.35rem 0.6rem', borderRadius: '0.6rem', background: 'var(--surface-subtle)' }}>
-                          <span style={{ fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            <span style={{ color: 'var(--muted)', marginRight: '0.45rem' }}>{idx + 1}.</span>
+                        <div
+                          key={idx}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '0.65rem',
+                            fontSize: '0.82rem',
+                            padding: '0.32rem 0.55rem',
+                            borderRadius: '0.55rem',
+                            background: 'transparent',
+                          }}
+                        >
+                          <span style={{ fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: 'var(--ink)' }}>
+                            <span style={{ color: 'var(--muted)', marginRight: '0.5rem', fontSize: '0.76rem', fontWeight: 600 }}>{idx + 1}.</span>
                             {label}
                           </span>
 
-                          <select
-                            value={itemBgId}
-                            onChange={(e) => onChangeSetlistItemBg?.(item, idx, e.target.value)}
-                            style={{ width: 'auto', padding: '0.22rem 0.5rem', fontSize: '0.73rem', borderRadius: '0.45rem' }}
+                          <div
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.25rem',
+                              padding: '0.18rem 0.45rem',
+                              borderRadius: '999px',
+                              background: hasCustomTheme ? 'var(--accent-soft)' : 'var(--surface-subtle)',
+                              border: hasCustomTheme ? '1px solid rgba(59,130,246,0.35)' : '1px solid transparent',
+                              color: hasCustomTheme ? 'var(--accent)' : 'var(--muted)',
+                              flexShrink: 0,
+                            }}
                           >
-                            {isCustom && (entry.originalBgUrl || entry.originalBgColor) && (
-                              <option value="pptx-original">Original PPTX Bg</option>
-                            )}
-                            <option value="">Default Theme</option>
-                            {presets.map((p: any) => (
-                              <option key={p.id} value={p.id}>{p.name}</option>
-                            ))}
-                          </select>
+                            <Palette size={11} />
+                            <select
+                              value={itemBgId}
+                              onChange={(e) => onChangeSetlistItemBg?.(item, idx, e.target.value)}
+                              aria-label="Slide Background Theme"
+                              style={{
+                                width: 'auto',
+                                maxWidth: '125px',
+                                padding: 0,
+                                border: 'none',
+                                background: 'transparent',
+                                boxShadow: 'none',
+                                fontSize: '0.72rem',
+                                fontWeight: hasCustomTheme ? 600 : 500,
+                                color: 'inherit',
+                                cursor: 'pointer',
+                                outline: 'none',
+                              }}
+                            >
+                              {isCustom && (entry.originalBgUrl || entry.originalBgColor) && (
+                                <option value="pptx-original">PPTX Original</option>
+                              )}
+                              <option value="">Default</option>
+                              {presets.map((p: any) => (
+                                <option key={p.id} value={p.id}>{p.name}</option>
+                              ))}
+                            </select>
+                          </div>
                         </div>
                       );
                     })}
@@ -359,6 +466,7 @@ export function SongsView({
             const meta = licenses[song.id] || licenses[song.title] || {};
             const ccliNum = song.ccli_number || meta.ccliNumber || '';
             const currentBgId = songBgMap[song.id] || song.default_bg_id || '';
+            const hasCustomTheme = Boolean(currentBgId);
 
             return (
               <div
@@ -396,17 +504,43 @@ export function SongsView({
                 </div>
 
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
-                  <select
-                    value={currentBgId}
-                    onChange={(e) => onChangeSongBg?.(song.id, e.target.value)}
-                    title="Default background for this song"
-                    style={{ width: 'auto', padding: '0.42rem 0.65rem', fontSize: '0.78rem', borderRadius: '0.65rem' }}
+                  <div
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.3rem',
+                      padding: '0.32rem 0.6rem',
+                      borderRadius: '999px',
+                      background: hasCustomTheme ? 'var(--accent-soft)' : 'var(--surface-subtle)',
+                      border: hasCustomTheme ? '1px solid rgba(59,130,246,0.35)' : '1px solid transparent',
+                      color: hasCustomTheme ? 'var(--accent)' : 'var(--muted)',
+                    }}
                   >
-                    <option value="">Default ({selectedBg?.name || 'Theme'})</option>
-                    {presets.map((p: any) => (
-                      <option key={p.id} value={p.id}>{p.name}</option>
-                    ))}
-                  </select>
+                    <Palette size={12} />
+                    <select
+                      value={currentBgId}
+                      onChange={(e) => onChangeSongBg?.(song.id, e.target.value)}
+                      title="Default background for this song"
+                      style={{
+                        width: 'auto',
+                        maxWidth: '130px',
+                        padding: 0,
+                        border: 'none',
+                        background: 'transparent',
+                        boxShadow: 'none',
+                        fontSize: '0.75rem',
+                        fontWeight: hasCustomTheme ? 600 : 500,
+                        color: 'inherit',
+                        cursor: 'pointer',
+                        outline: 'none',
+                      }}
+                    >
+                      <option value="">Default ({selectedBg?.name?.split(' ')[0] || 'Theme'})</option>
+                      {presets.map((p: any) => (
+                        <option key={p.id} value={p.id}>{p.name}</option>
+                      ))}
+                    </select>
+                  </div>
 
                   <button
                     type="button"
@@ -491,4 +625,3 @@ export function SongsView({
     </div>
   );
 }
-
