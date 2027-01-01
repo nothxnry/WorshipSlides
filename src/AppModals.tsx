@@ -946,6 +946,28 @@ export function Presenter({
                     <Film size={11} color="#60A5FA" style={{ flexShrink: 0 }} />
                     <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</span>
                   </button>
+                export function formatLyricsForSlides(raw: string, maxLines = 4): string {
+  if (!raw) return '';
+  const cleaned = raw
+    .split('\r\n')
+    .join('\n')
+    .trim();
+
+  const blocks = cleaned
+    .split('\n\n')
+    .map((b) => b.split('\n').map((l) => l.trim()).filter(Boolean))
+    .filter((lines) => lines.length > 0);
+
+  const slides: string[] = [];
+  blocks.forEach((lines) => {
+    for (let i = 0; i < lines.length; i += maxLines) {
+      slides.push(lines.slice(i, i + maxLines).join('\n'));
+    }
+  });
+
+  return slides.join('\n\n');
+}
+
                 );
               })}
             </div>
