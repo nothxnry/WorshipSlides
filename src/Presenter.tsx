@@ -21,7 +21,7 @@ import {
 import { MotionCanvas } from "./MotionCanvas";
 import { MediaBg, parseCustomMedia } from "./mediaHelper";
 import { fetchBibleSlides } from "./bibleHelper";
-import { stripChordsFromText, renderChordProHtml } from "./chordHelper";
+import { stripChordsFromText } from "./chordHelper";
 
 export type OutputMode = "fullscreen" | "lower-third" | "chroma-green";
 
