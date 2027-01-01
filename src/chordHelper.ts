@@ -57,74 +57,39 @@ export function hasChordProMarkup(text: string): boolean {
   return CHORD_TOKEN_REGEX.test(text);
 }
 
-export async function lookupAndTransposeSongChords(
-  title: string,
-  artist: string,
-  targetKey: string,
-  existingLyrics: string
-): Promise<{ lyrics: string; source: 'transposed' | 'database' | 'not-found' }> {
-  const desiredKey = (targetKey || '').trim();
+export function parseChordProFileText(rawCho: string): {
+  title: string;
+  artist: string;
+  key: string;
+  ccliNumber: string;
+  copyright: string;
+  lyrics: string;
+} {
+  const titleMatch = rawCho.match(/\{(?:title|t)\s*:\s*([^}]+)\}/i);
+  const artistMatch = rawCho.match(/\{(?:artist|subtitle|st)\s*:\s*([^}]+)\}/i);
+  const keyMatch = rawCho.match(/\{(?:key|k)\s*:\s*([A-G][#b]?m?)\}/i);
+  const ccliMatch = rawCho.match(/\{ccli\s*:\s*([^}]+)\}/i);
+  const copyMatch = rawCho.match(/\{copyright\s*:\s*([^}]+)\}/i);
 
-  // 1. If lyrics already contain ChordPro brackets (e.g. pasted from SongSelect), transpose them cleanly
-  if (hasChordProMarkup(existingLyrics)) {
-    const currentKey = detectFirstChordKey(existingLyrics);
-    if (currentKey && desiredKey) {
-      return {
-        lyrics: transposeChordProLyrics(existingLyrics, currentKey, desiredKey),
-        source: 'transposed',
-      };
-    }
-    return { lyrics: existingLyrics, source: 'transposed' };
-  }
+  const cleanedLyrics = rawCho
+    .replace(/\{(?:title|t|subtitle|st|artist|key|k|tempo|time|ccli|copyright)\s*:[^}]*\}\r?\n?/gi, '')
+    .replace(/\{(?:start_of_chorus|soc)\}/gi, '[Chorus]')
+    .replace(/\{(?:end_of_chorus|eoc)\}/gi, '')
+    .replace(/\{(?:start_of_verse|sov)[^}]*\}/gi, '[Verse]')
+    .replace(/\{(?:end_of_verse|eov)\}/gi, '')
+    .replace(/\{(?:start_of_bridge|sob)\}/gi, '[Bridge]')
+    .replace(/\{(?:end_of_bridge|eob)\}/gi, '')
+    .replace(/\{(?:comment|c)\s*:\s*([^}]+)\}/gi, '[$1]')
+    .trim();
 
-  // 2. Otherwise look up a verified ChordPro (.cho) chart online (never guess fake chords)
-  const cleanTitle = (title || '').trim();
-  const cleanArtist = (artist || '').trim();
-  if (cleanTitle) {
-    try {
-      const q = encodeURIComponent(`"${cleanTitle}" ${cleanArtist} extension:cho`.trim());
-      const res = await fetch(`https://github.com{q}&per_page=3`, {
-        headers: { Accept: 'application/vnd.github.v3+json' },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        for (const item of data?.items || []) {
-          if (!item?.html_url) continue;
-          const rawUrl = item.html_url
-            .replace('https://github.com', 'https://githubusercontent.com')
-            .replace('/blob/', '/');
-          const fileRes = await fetch(rawUrl);
-          if (!fileRes.ok) continue;
-          const choText = await fileRes.text();
-          if (!choText.toLowerCase().includes(cleanTitle.toLowerCase())) continue;
-
-          const keyMatch = choText.match(/\{(?:key|k)\s*:\s*([A-G][#b]?m?)\}/i);
-          const cleanedCho = choText
-            .replace(/\{(?:title|t|subtitle|st|artist|key|k|tempo|time|ccli|copyright)\s*:[^}]*\}\r?\n?/gi, '')
-            .replace(/\{(?:start_of_chorus|soc)\}/gi, '[Chorus]')
-            .replace(/\{(?:end_of_chorus|eoc)\}/gi, '')
-            .replace(/\{(?:start_of_verse|sov)[^}]*\}/gi, '[Verse]')
-            .replace(/\{(?:end_of_verse|eov)\}/gi, '')
-            .replace(/\{(?:start_of_bridge|sob)\}/gi, '[Bridge]')
-            .replace(/\{(?:end_of_bridge|eob)\}/gi, '')
-            .replace(/\{comment\s*:\s*([^}]+)\}/gi, '[$1]')
-            .trim();
-
-          if (hasChordProMarkup(cleanedCho)) {
-            const origKey = keyMatch ? keyMatch[1] : detectFirstChordKey(cleanedCho);
-            const transposed = origKey && desiredKey
-              ? transposeChordProLyrics(cleanedCho, origKey, desiredKey)
-              : cleanedCho;
-            return { lyrics: transposed, source: 'database' };
-          }
-        }
-      }
-    } catch {
-      // Ignore network issues
-    }
-  }
-
-  return { lyrics: existingLyrics, source: 'not-found' };
+  return {
+    title: titleMatch ? titleMatch[1].trim() : '',
+    artist: artistMatch ? artistMatch[1].trim() : '',
+    key: keyMatch ? keyMatch[1].trim() : detectFirstChordKey(cleanedLyrics),
+    ccliNumber: ccliMatch ? ccliMatch[1].replace(/\D/g, '') : '',
+    copyright: copyMatch ? copyMatch[1].trim() : '',
+    lyrics: cleanedLyrics,
+  };
 }
 
 export function renderChordProHtml(text: string): string {
