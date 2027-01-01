@@ -16,8 +16,6 @@ import {
   generateAiChordsForSong,
 } from './chordHelper';
 
-} from './chordHelper';
-
 export function formatLyricsForSlides(raw: string, maxLines = 4): string {
   if (!raw) return '';
   const cleaned = raw
