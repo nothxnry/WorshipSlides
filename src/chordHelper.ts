@@ -92,6 +92,119 @@ export function parseChordProFileText(rawCho: string): {
   };
 }
 
+const OFFLINE_CHORD_BANK: Record<string, { baseKey: string; lyrics: string }> = {
+  'amazing grace': {
+    baseKey: 'G',
+    lyrics: `[Verse 1]
+A[G]mazing grace, how [C]sweet the [G]sound
+That saved a wretch like [D]me
+I [G]once was lost, but [C]now am [G]found
+Was blind, but [D]now I [G]see`,
+  },
+  'goodness of god': {
+    baseKey: 'G',
+    lyrics: `[Verse 1]
+I love You, [G]Lord, oh Your [C]mercy never [G]fails me
+All my [D/F#]days I've been [Em]held in Your [C]hands [D]
+From the moment that I [Em]wake up until I [C]lay my head
+I will [G]sing of the [D]goodness of [G]God
+
+[Chorus]
+All my [C]life You have been [G]faithful
+All my [C]life You have been [G]so, so [D]good
+With every [C]breath that I am [G]able
+I will [C]sing of the [D]goodness of [G]God`,
+  },
+  'way maker': {
+    baseKey: 'E',
+    lyrics: `[Verse 1]
+You are [A]here, moving in our [E]midst
+I worship [B]You, I worship [C#m]You
+You are [A]here, working in this [E]place
+I worship [B]You, I worship [C#m]You
+
+[Chorus]
+[A]Way maker, miracle worker, promise keeper
+[E]Light in the darkness, my [B]God, that is who You [C#m]are`,
+  },
+  '10000 reasons': {
+    baseKey: 'G',
+    lyrics: `[Chorus]
+Bless the [C]Lord, O my [G]soul, [D/F#]O my [Em]soul
+[C]Worship His [G]holy [Dsus4]name [D]
+Sing like [C]never be[Em]fore, [C]O my [D]soul
+I'll [C]worship Your [D]holy [G]name`,
+  },
+  'build my life': {
+    baseKey: 'G',
+    lyrics: `[Chorus]
+I will [C]build my life upon Your [Em]love
+It is a firm foun[D]dation
+I will [C]put my trust in You a[Em]lone
+And I will not be [D]shaken`,
+  },
+  'what a beautiful name': {
+    baseKey: 'D',
+    lyrics: `[Chorus]
+What a beautiful Name it [D]is, what a beautiful Name it [A]is
+The Name of [Bm]Jesus [A]Christ my [G]King
+What a beautiful Name it [D/F#]is, nothing compares to [A]this
+What a beautiful Name it [Bm]is, the [A]Name of [G]Jesus`,
+  },
+  'great are you lord': {
+    baseKey: 'G',
+    lyrics: `[Chorus]
+It's Your [C]breath in our [Em]lungs
+So we [D]pour out our praise, we pour out our praise
+It's Your [C]breath in our [Em]lungs
+So we [D]pour out our praise to You only`,
+  },
+  'holy forever': {
+    baseKey: 'G',
+    lyrics: `[Chorus]
+Your name is the [C]highest, Your name is the [Em]greatest
+Your name [D]stands above them all
+All thrones and do[C]minions, all powers and po[Em]sitions
+Your name [D]stands above them all`,
+  },
+  'gratitude': {
+    baseKey: 'G',
+    lyrics: `[Chorus]
+So I throw up my [G]hands and praise You again and a[Em]gain
+Cause all that I [D]have is a halle[C]lujah, hallelujah
+And I know it's not [G]much, but I've nothing else fit for a [Em]King
+Except for a [D]heart singing halle[C]lujah, hallelujah`,
+  },
+  'set a fire': {
+    baseKey: 'C',
+    lyrics: `[Chorus]
+Set a [C]fire down in my soul
+That I can't con[F]tain and I can't control
+I want [Am]more of You, God, I want [F]more of You, God`,
+  },
+};
+
+export function lookupOfflineSongChords(
+  title: string,
+  targetKey: string
+): { found: boolean; lyrics: string } {
+  const norm = (title || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const matchKey = Object.keys(OFFLINE_CHORD_BANK).find(
+    (k) => norm === k || norm.includes(k) || k.includes(norm)
+  );
+
+  if (!matchKey) return { found: false, lyrics: '' };
+  const entry = OFFLINE_CHORD_BANK[matchKey];
+  const desired = (targetKey || entry.baseKey).trim();
+  const transposed = transposeChordProLyrics(entry.lyrics, entry.baseKey, desired);
+  return { found: true, lyrics: transposed };
+}
+
 export function renderChordProHtml(text: string): string {
   if (!text) return '';
   const esc = (s: string) =>
@@ -143,82 +256,4 @@ export function renderChordProHtml(text: string): string {
       return `<div style="display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;margin-bottom:0.28em;">${cellsHtml}</div>`;
     })
     .join('');
-}
-
-
-const GEMINI_API_KEY_STORAGE = 'ws_gemini_api_key_v1';
-
-export function getSavedGeminiApiKey(): string {
-  try {
-    return localStorage.getItem(GEMINI_API_KEY_STORAGE) || '';
-  } catch {
-    return '';
-  }
-}
-
-export function setSavedGeminiApiKey(key: string): void {
-  try {
-    localStorage.setItem(GEMINI_API_KEY_STORAGE, (key || '').trim());
-  } catch {
-    // Ignore storage errors
-  }
-}
-
-export async function generateAiChordsForSong(
-  title: string,
-  artist: string,
-  targetKey: string,
-  rawLyrics: string
-): Promise<string> {
-  const apiKey = getSavedGeminiApiKey();
-  if (!apiKey) {
-    throw new Error('Add your free Google AI Studio API key in Settings → General first.');
-  }
-  const cleanLyrics = stripChordsFromText(rawLyrics || '').trim();
-  if (!cleanLyrics) {
-    throw new Error('Add or Auto-Fill the song lyrics first.');
-  }
-  const keyLabel = (targetKey || 'G').trim();
-
-  const prompt = [
-    `You are an expert worship music director creating a ChordPro chord chart.`,
-    `Song Title: "${title || 'Worship Song'}"${artist ? ` by "${artist}"` : ''}.`,
-    `Target Musical Key: ${keyLabel}.`,
-    `Task: Insert accurate ChordPro inline chords in square brackets (e.g. [${keyLabel}], [C2], [Em7], [D/F#]) directly before the exact syllables where chord changes occur for this song.`,
-    `Strict Rules:`,
-    `1. Do NOT change, add, or remove any words or line breaks from the lyrics below.`,
-    `2. Keep existing section tags like [Verse 1], [Chorus], [Bridge] untouched.`,
-    `3. Return ONLY the ChordPro lyrics text—no markdown code fences, no intro, no explanation.`,
-    ``,
-    `Lyrics:`,
-    cleanLyrics,
-  ].join('\n');
-
-  const endpoint = `https://googleapis.com{encodeURIComponent(apiKey)}`;
-  const res = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: { temperature: 0.2 },
-    }),
-  });
-
-  if (!res.ok) {
-    const errData = await res.json().catch(() => ({}));
-    const msg = errData?.error?.message || `API error (${res.status})`;
-    throw new Error(msg);
-  }
-
-  const data = await res.json();
-  const outputText: string = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-  const cleanedOutput = outputText
-    .replace(/^```[a-z]*\(\r?\n?/i, '') .replace(/\r\)?\n?```$/i, '')
-    .trim();
-
-  if (!cleanedOutput || !hasChordProMarkup(cleanedOutput)) {
-    throw new Error('AI did not return valid chords—try again or check your API key.');
-  }
-
-  return cleanedOutput;
 }
