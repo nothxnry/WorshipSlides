@@ -21,6 +21,7 @@ import {
 import { MotionCanvas } from "./MotionCanvas";
 import { MediaBg, parseCustomMedia } from "./mediaHelper";
 import { fetchBibleSlides } from "./bibleHelper";
+import { stripChordsFromText, renderChordProHtml } from "./chordHelper";
 
 export type OutputMode = "fullscreen" | "lower-third" | "chroma-green";
 
@@ -49,6 +50,7 @@ export function Presenter({
   const [secondsLeft, setSecondsLeft] = useState<number>(300);
   const [projectorConnected, setProjectorConnected] = useState(false);
   const [stageConnected, setStageConnected] = useState(false);
+  const [showStageChords, setShowStageChords] = useState(true);
   const [liveBgOverride, setLiveBgOverride] = useState<string>("");
   const [outputMode, setOutputMode] = useState<OutputMode>("fullscreen");
 
@@ -187,7 +189,7 @@ export function Presenter({
       };
     }
     return {
-      main: targetSlide.text || "",
+      main: stripChordsFromText(targetSlide.text || ""),
       sub: targetSlide.title || "",
     };
   }
@@ -322,13 +324,12 @@ export function Presenter({
         }
       `;
     }
+    const cleanCongregationLyrics = stripChordsFromText(targetSlide.text || "");
     const sz =
       fontSize === "large"
         ? "clamp(2rem,4.5vw,3.85rem)"
         : "clamp(1.5rem,3.2vw,2.75rem)";
-    return `<p style="font-size:${sz};font-weight:600;line-height:1.42;white-space:pre-line;max-width:68rem;margin:0;text-shadow:${shadow}">${
-      targetSlide.text || ""
-    }</p>${ccliFooterHtml}`;
+    return `<p style="font-size:${sz};font-weight:600;line-height:1.42;white-space:pre-line;max-width:68rem;margin:0;text-shadow:${shadow}">${cleanCongregationLyrics}</p>${ccliFooterHtml}`;
   }
   function syncToPopup(targetWin: Window | null) {
     if (!targetWin || targetWin.closed) {
@@ -506,12 +507,19 @@ export function Presenter({
         currentEl.textContent = "[ TEXT CLEARED ]";
         currentEl.style.color = "#F59E0B";
       } else {
-        currentEl.textContent = extractStageText(liveSlide) || "(Instrumental / Blank Slide)";
+        const rawStage = extractStageText(liveSlide);
         currentEl.style.color = "#FFFFFF";
+        if (!rawStage) {
+          currentEl.textContent = "(Instrumental / Blank Slide)";
+        } else if (showStageChords && !liveSlide?.isTitleSlide && !liveSlide?.isCustomSlide && !liveSlide?.isCountdown) {
+          currentEl.innerHTML = renderChordProHtml(rawStage);
+        } else {
+          currentEl.textContent = stripChordsFromText(rawStage);
+        }
       }
     }
     if (nextEl) {
-      const nextRaw = extractStageText(upcomingSlide);
+      const nextRaw = stripChordsFromText(extractStageText(upcomingSlide));
       const nextPreview = nextRaw.split("\n").slice(0, 2).join("  /  ");
       nextEl.textContent = upcomingSlide ? nextPreview || "(Blank Slide)" : "End of Setlist";
     }
@@ -857,7 +865,7 @@ export function Presenter({
       text-align: center;
     }
     #ws-stage-current {
-      font-size: clamp(2.4rem, 5.4vw, 4.8rem);
+      font-size: clamp(2.3rem, 5vw, 4.4rem);
       font-weight: 800;
       line-height: 1.32;
       white-space: pre-line;
@@ -970,7 +978,7 @@ export function Presenter({
           </span>
         </div>
 
-        <form onSubmit={handleQuickProject} style={{ display: "flex", alignItems: "center", gap: "0.35rem", flex: "1 1 200px", maxWidth: "330px" }}>
+        <form onSubmit={handleQuickProject} style={{ display: "flex", alignItems: "center", gap: "0.35rem", flex: "1 1 190px", maxWidth: "310px" }}>
           <input
             type="text"
             placeholder="Instant Bible (e.g. Psalm 23) or text..."
@@ -1008,6 +1016,11 @@ export function Presenter({
           <button onClick={openStageWindow} title="Open Band Foldback Stage Display" style={{ padding: "0.4rem 0.75rem", borderRadius: "0.6rem", fontSize: "0.75rem", fontWeight: 700, background: stageConnected ? "#7C3AED" : "rgba(139,92,246,0.22)", border: "1px solid rgba(167,139,250,0.4)", color: "#fff", display: "flex", alignItems: "center", gap: "0.3rem" }}>
             <Monitor size={13} /> {stageConnected ? "Stage Live" : "Stage"}
           </button>
+          {stageConnected && (
+            <button onClick={() => setShowStageChords((c) => !c)} title="Toggle ChordPro chords on Stage Screen" style={{ padding: "0.4rem 0.6rem", borderRadius: "0.6rem", fontSize: "0.72rem", fontWeight: 700, background: showStageChords ? "rgba(245,158,11,0.24)" : "rgba(255,255,255,0.08)", border: showStageChords ? "1px solid #F59E0B" : "1px solid rgba(255,255,255,0.12)", color: showStageChords ? "#FBBF24" : "#94A3B8" }}>
+              Chords: {showStageChords ? "ON" : "OFF"}
+            </button>
+          )}
           <button onClick={openProjectorWindow} style={{ padding: "0.4rem 0.8rem", borderRadius: "0.6rem", fontSize: "0.75rem", fontWeight: 700, background: projectorConnected ? "#16A34A" : "#2563EB", color: "#fff", display: "flex", alignItems: "center", gap: "0.3rem" }}>
             <ExternalLink size={13} /> {projectorConnected ? "Projector Live" : "2nd Screen"}
           </button>
@@ -1075,7 +1088,7 @@ export function Presenter({
               const active = idx === currentIdx;
               const badgeColor = s.sectionColor || (s.isTitleSlide ? "#3B82F6" : s.isCountdown ? "#F59E0B" : s.isCustomSlide ? "#8B5CF6" : "#10B981");
               const badgeLabel = s.sectionLabel || (s.isTitleSlide ? "Title" : s.isCountdown ? "Timer" : s.isCustomSlide ? "Custom" : `Slide ${idx + 1}`);
-              const preview = Array.isArray(s.elements) && s.elements.length > 0 ? s.elements.map((el: any) => el.text).filter(Boolean).join(" • ") : s.isTitleSlide ? s.title : s.isCustomSlide ? s.heading || s.text : s.text;
+              const preview = Array.isArray(s.elements) && s.elements.length > 0 ? s.elements.map((el: any) => el.text).filter(Boolean).join(" • ") : s.isTitleSlide ? s.title : s.isCustomSlide ? s.heading || s.text : stripChordsFromText(s.text || "");
               return (
                 <button key={idx} onClick={() => setCurrentIdx(idx)} style={{ position: "relative", aspectRatio: "16 / 9", borderRadius: "0.8rem", overflow: "hidden", border: active ? "2px solid #60A5FA" : "1px solid rgba(255,255,255,0.12)", background: s.originalBgUrl ? `url(${s.originalBgUrl}) center/cover` : s.originalBgColor || "rgba(30, 41, 59, 0.7)", display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "0.6rem", textAlign: "left", color: "#fff" }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%" }}>
@@ -1117,7 +1130,7 @@ export function Presenter({
                   </div>
                 ) : (
                   <div className={slideFont?.className || ""} style={{ position: "relative", zIndex: 10, fontSize: fontSize === "large" ? "0.92rem" : "0.78rem", fontWeight: 600, whiteSpace: "pre-line", lineHeight: 1.35, opacity: fading ? 0 : 1, transition: "opacity 0.15s ease", textShadow: hasMedia ? "0 2px 10px rgba(0,0,0,0.75)" : "none" }}>
-                    {displayedSlide.isCountdown ? `${displayedSlide.heading || "Countdown"}\n${mins}:${secs}` : displayedSlide.isTitleSlide ? displayedSlide.title : displayedSlide.text || displayedSlide.heading}
+                    {displayedSlide.isCountdown ? `${displayedSlide.heading || "Countdown"}\n${mins}:${secs}` : displayedSlide.isTitleSlide ? displayedSlide.title : stripChordsFromText(displayedSlide.text || "") || displayedSlide.heading}
                   </div>
                 )
               )}
@@ -1141,7 +1154,7 @@ export function Presenter({
           <div style={{ padding: "0.65rem 0.8rem", borderRadius: "0.7rem", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}>
             <div style={{ fontSize: "0.68rem", fontWeight: 700, textTransform: "uppercase", color: "#64748B", marginBottom: "0.25rem" }}>Up Next</div>
             <div className={slideFont?.className || ""} style={{ fontSize: "0.8rem", color: "#CBD5E1", whiteSpace: "pre-line", lineHeight: 1.35, maxHeight: "3.9em", overflow: "hidden" }}>
-              {displayedNextSlide ? (displayedNextSlide.isTitleSlide ? `Title: ${displayedNextSlide.title}` : displayedNextSlide.text || displayedNextSlide.heading || "Custom Slide") : "End of presentation"}
+              {displayedNextSlide ? (displayedNextSlide.isTitleSlide ? `Title: ${displayedNextSlide.title}` : stripChordsFromText(displayedNextSlide.text || "") || displayedNextSlide.heading || "Custom Slide") : "End of presentation"}
             </div>
           </div>
 
