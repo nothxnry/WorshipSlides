@@ -500,24 +500,21 @@ export function Presenter({
       }
     }
     if (currentEl) {
-      if (isBlackout) {
-        currentEl.textContent = "[ SCREEN BLACKED OUT ]";
-        currentEl.style.color = "#EF4444";
-      } else if (isCleared) {
-        currentEl.textContent = "[ TEXT CLEARED ]";
-        currentEl.style.color = "#F59E0B";
-      } else {
-        const rawStage = extractStageText(liveSlide);
-        currentEl.style.color = "#FFFFFF";
-        if (!rawStage) {
-          currentEl.textContent = "(Instrumental / Blank Slide)";
-        } else if (showStageChords && !liveSlide?.isTitleSlide && !liveSlide?.isCustomSlide && !liveSlide?.isCountdown) {
-          currentEl.innerHTML = renderChordProHtml(rawStage);
-        } else {
-          currentEl.textContent = stripChordsFromText(rawStage);
-        }
-      }
-    }
+   if (isBlackout) {
+     currentEl.textContent = "[ SCREEN BLACKED OUT ]";
+     currentEl.style.color = "#EF4444";
+   } else if (isCleared) {
+     currentEl.textContent = "[ TEXT CLEARED ]";
+     currentEl.style.color = "#F59E0B";
+   } else {
+     const rawStage = extractStageText(liveSlide);
+     currentEl.style.color = "#FFFFFF";
+     currentEl.textContent = rawStage
+       ? stripChordsFromText(rawStage)
+       : "(Instrumental / Blank Slide)";
+   }
+ }
+
     if (nextEl) {
       const nextRaw = stripChordsFromText(extractStageText(upcomingSlide));
       const nextPreview = nextRaw.split("\n").slice(0, 2).join("  /  ");
