@@ -769,32 +769,33 @@ export function SongModal({ title, song, setSong, onSubmit, onClose, submitLabel
               </button>
                           <button
                 type="button"
-                onClick={async () => {
-                  if (!song.key?.trim()) {
-                    setFetchMsg('Enter a musical key (e.g. G, C, D) first!');
-                    return;
-                  }
-                  setFetching(true);
-                  setFetchMsg('Searching song chords...');
-                  const res = await lookupAndTransposeSongChords(
-                    song.title || '',
-                    song.artist || '',
-                    song.key,
-                    song.lyrics || ''
-                  );
-                  setFetching(false);
-                  if (!res.lyrics?.trim()) {
-                    setFetchMsg('Add lyrics or a song title first.');
-                    return;
-                  }
-                  const formatted = formatLyricsForSlides(res.lyrics, maxLinesPerSlide);
-                  setSong({ ...song, lyrics: formatted });
-                  setFetchMsg(
-                    res.source === 'database'
-                      ? `Loaded & transposed chords to ${song.key.trim().toUpperCase()}!`
-                      : `Generated chords in key of ${song.key.trim().toUpperCase()}!`
-                  );
-                }}
+                      onClick={async () => {
+                    if (!song.key?.trim()) {
+                      setFetchMsg('Enter a musical key (e.g. G, C, D) first!');
+                      return;
+                    }
+                    setFetching(true);
+                    setFetchMsg('Searching song chords...');
+                    const res = await lookupAndTransposeSongChords(
+                      song.title || '',
+                      song.artist || '',
+                      song.key,
+                      song.lyrics || ''
+                    );
+                    setFetching(false);
+                    if (res.source === 'not-found') {
+                      setFetchMsg('No verified online chart found—paste ChordPro [G] lyrics to transpose.');
+                      return;
+                    }
+                    const formatted = formatLyricsForSlides(res.lyrics, maxLinesPerSlide);
+                    setSong({ ...song, lyrics: formatted });
+                    setFetchMsg(
+                      res.source === 'transposed'
+                        ? `Transposed chords to ${song.key.trim().toUpperCase()}!`
+                        : `Loaded & transposed verified chart to ${song.key.trim().toUpperCase()}!`
+                    );
+                  }}
+
                 disabled={fetching}
                 style={{
                   padding: '0.5rem 0.85rem', borderRadius: '0.7rem',
