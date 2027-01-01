@@ -18,6 +18,7 @@ import {
 import { parsePptxFile, downloadAsPptx } from './pptxHelper';
 import { WORSHIP_FONTS } from './fonts';
 import { splitLyricsWithSections } from './sectionHelper';
+import { exportWorshipBundle, parseWorshipBundleFile } from './bundleHelper';
 import { Music, ListMusic, Settings, LogOut, Sun, Moon, Download } from 'lucide-react';
 // @ts-ignore
 import pkg from '../package.json';
