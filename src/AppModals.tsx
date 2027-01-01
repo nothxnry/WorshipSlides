@@ -863,6 +863,42 @@ export function SongModal({ title, song, setSong, onSubmit, onClose, submitLabel
                 }}
               >
                 Transpose to {song.key?.trim() ? song.key.trim().toUpperCase() : 'Key'}
+                         <button
+             type="button"
+             disabled={fetching}
+             onClick={async () => {
+               if (!song.key?.trim()) {
+                 setFetchMsg('Enter a target Key (e.g. G, C, D) first!');
+                 return;
+               }
+               setFetching(true);
+               setFetchMsg('Generating AI chords...');
+               try {
+                 const chorded = await generateAiChordsForSong(
+                   song.title || '',
+                   song.artist || '',
+                   song.key,
+                   song.lyrics || ''
+                 );
+                 setSong({ ...song, lyrics: formatLyricsForSlides(chorded, maxLinesPerSlide) });
+                 setFetchMsg(`AI chords generated in key of ${song.key.trim().toUpperCase()}!`);
+               } catch (err: any) {
+                 setFetchMsg(err?.message || 'Could not generate AI chords.');
+               } finally {
+                 setFetching(false);
+               }
+             }}
+             style={{
+               gridColumn: '1 / -1',
+               padding: '0.5rem 0.75rem', borderRadius: '0.65rem',
+               border: '1px solid rgba(245,158,11,0.45)', background: 'rgba(245,158,11,0.16)',
+               color: '#D97706', fontSize: '0.78rem', fontWeight: 700, whiteSpace: 'nowrap',
+               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.38rem'
+             }}
+           >
+             <Sparkles size={13} style={{ flexShrink: 0 }} /> {fetching ? 'Generating Chords...' : `AI Auto-Chords (${song.key?.trim() ? song.key.trim().toUpperCase() : 'Key'})`}
+           </button>
+
               </button>
             </div>
 
