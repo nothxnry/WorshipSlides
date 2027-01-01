@@ -3,7 +3,14 @@ name: Build and Publish Desktop Installers
 on:
   push:
     branches: [ main, master ]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-win:
@@ -13,11 +20,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: 'npm'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/AppData/Local/electron/Cache
+            ~/AppData/Local/electron-builder/Cache
+          key: electron-win-${{ hashFiles('package-lock.json') }}
       - name: Get version from package.json
         id: pkg
         shell: bash
         run: echo "version=$(node -p "require('./package.json').version")" >> $GITHUB_OUTPUT
-      - run: npm install
+      - run: npm install --prefer-offline --no-audit
       - run: npm run dist:win
       - uses: softprops/action-gh-release@v2
         with:
@@ -29,17 +43,24 @@ jobs:
             dist/latest.yml
 
   build-mac:
-    runs-on: macos-latest
+    runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: 'npm'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/Library/Caches/electron
+            ~/Library/Caches/electron-builder
+          key: electron-mac-${{ hashFiles('package-lock.json') }}
       - name: Get version from package.json
         id: pkg
         shell: bash
         run: echo "version=$(node -p "require('./package.json').version")" >> $GITHUB_OUTPUT
-      - run: npm install
+      - run: npm install --prefer-offline --no-audit
       - run: npm run dist:mac
       - uses: softprops/action-gh-release@v2
         with:
@@ -51,7 +72,6 @@ jobs:
             dist/*.zip
             dist/latest-mac.yml
 
-
   build-linux:
     runs-on: ubuntu-latest
     steps:
@@ -59,11 +79,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: 'npm'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/electron
+            ~/.cache/electron-builder
+          key: electron-linux-${{ hashFiles('package-lock.json') }}
       - name: Get version from package.json
         id: pkg
         shell: bash
         run: echo "version=$(node -p "require('./package.json').version")" >> $GITHUB_OUTPUT
-      - run: npm install
+      - run: npm install --prefer-offline --no-audit
       - run: npm run dist:linux
       - uses: softprops/action-gh-release@v2
         with:
