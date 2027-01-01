@@ -508,7 +508,32 @@ export function SettingsModal({
                 />
               )}
             </div>
-          </div>
+                  <div style={{ padding: '0.85rem 1rem', borderRadius: '0.85rem', border: '1px solid var(--border-outer)', background: 'var(--surface-solid)', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+             <div>
+               <div style={{ fontSize: '0.875rem', fontWeight: 600 }}>Google AI Studio Key (AI Auto-Chords)</div>
+               <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
+                 Free key from{' '}
+                 <a
+                   href="https://google.com"
+                   target="_blank"
+                   rel="noreferrer"
+                   style={{ color: 'var(--accent)', textDecoration: 'underline' }}
+                 >
+                   google.com
+                 </a>{' '}
+                 to auto-generate accurate song chords
+               </div>
+             </div>
+           </div>
+           <input
+             type="password"
+             placeholder="Paste AIzaSy... Gemini API key"
+             defaultValue={getSavedGeminiApiKey()}
+             onChange={(e) => setSavedGeminiApiKey(e.target.value)}
+             style={{ padding: '0.45rem 0.75rem', fontSize: '0.8rem' }}
+           />
+         </div>
         ) : (
           <div>
             <div
