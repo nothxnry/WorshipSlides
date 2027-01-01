@@ -55,6 +55,7 @@ export function Presenter({
 
   const [autoLoopActive, setAutoLoopActive] = useState<boolean>(false);
   const [autoLoopSeconds, setAutoLoopSeconds] = useState<number>(8);
+  const [showShortcuts, setShowShortcuts] = useState<boolean>(false);
 
   const [quickInput, setQuickInput] = useState<string>("");
   const [quickSlides, setQuickSlides] = useState<any[] | null>(null);
@@ -597,12 +598,20 @@ export function Presenter({
         setIsBlackout((b) => !b);
       } else if (e.key.toLowerCase() === "c") {
         setIsCleared((c) => !c);
-      } else if (e.key.toLowerCase() === "l") {
+          } else if (e.key.toLowerCase() === "l") {
         setOutputMode((m) => (m === "lower-third" ? "fullscreen" : "lower-third"));
+      } else if (e.key === "?" || e.key === "/") {
+        e.preventDefault();
+        setShowShortcuts((s) => !s);
       } else if (e.key === "Escape") {
-        onClose();
+        if (showShortcuts) {
+          setShowShortcuts(false);
+        } else {
+          onClose();
+        }
       }
     };
+
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
   }, [slides.length, setCurrentIdx, onClose, activeSongSections]);
@@ -1363,6 +1372,90 @@ export function Presenter({
           </div>
         </aside>
       </div>
+        {showShortcuts && (
+      <div
+        onClick={() => setShowShortcuts(false)}
+        style={{
+          position: "fixed",
+          inset: 0,
+          zIndex: 80,
+          background: "rgba(2, 6, 23, 0.72)",
+          backdropFilter: "blur(10px)",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          padding: "1rem",
+        }}
+      >
+        <div
+          onClick={(e) => e.stopPropagation()}
+          style={{
+            maxWidth: "460px",
+            width: "100%",
+            borderRadius: "1.2rem",
+            padding: "1.5rem",
+            background: "rgba(15, 23, 42, 0.96)",
+            border: "1px solid rgba(255, 255, 255, 0.16)",
+            boxShadow: "0 24px 60px rgba(0, 0, 0, 0.65)",
+            color: "#F8FAFC",
+          }}
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
+            <div>
+              <h3 className="font-display" style={{ fontSize: "1.15rem", fontWeight: 700 }}>Live Keyboard Shortcuts</h3>
+              <p style={{ fontSize: "0.75rem", color: "#94A3B8" }}>Quick reference for Sunday soundbooth operators</p>
+            </div>
+            <button onClick={() => setShowShortcuts(false)} style={{ color: "#94A3B8", padding: "0.25rem" }}>
+              <X size={18} />
+            </button>
+          </div>
+
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.55rem" }}>
+            {[
+              { keys: "Space  /  →", desc: "Next slide (auto-stops announcement loop)" },
+              { keys: "←", desc: "Previous slide" },
+              { keys: "1 – 9", desc: "Jump directly to Verse, Chorus, or Bridge pill" },
+              { keys: "B", desc: "Toggle Blackout (all black screen)" },
+              { keys: "C", desc: "Toggle Clear Text (keep motion background)" },
+              { keys: "L", desc: "Toggle Lower-Thirds livestream layout" },
+              { keys: "?", desc: "Open or close this shortcut cheat-sheet" },
+              { keys: "Esc", desc: "Close popup or exit Live Mode" },
+            ].map((row) => (
+              <div
+                key={row.keys}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: "0.75rem",
+                  padding: "0.5rem 0.7rem",
+                  borderRadius: "0.65rem",
+                  background: "rgba(255, 255, 255, 0.04)",
+                  border: "1px solid rgba(255, 255, 255, 0.07)",
+                  fontSize: "0.8rem",
+                }}
+              >
+                <span style={{ color: "#CBD5E1" }}>{row.desc}</span>
+                <kbd
+                  style={{
+                    padding: "0.2rem 0.55rem",
+                    borderRadius: "0.4rem",
+                    background: "rgba(37, 99, 235, 0.25)",
+                    border: "1px solid rgba(96, 165, 250, 0.45)",
+                    color: "#93C5FD",
+                    fontSize: "0.74rem",
+                    fontWeight: 700,
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {row.keys}
+                </kbd>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    )}
     </div>
   );
 }
