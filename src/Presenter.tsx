@@ -56,6 +56,8 @@ export function Presenter({
   const [autoLoopActive, setAutoLoopActive] = useState<boolean>(false);
   const [autoLoopSeconds, setAutoLoopSeconds] = useState<number>(8);
   const [showShortcuts, setShowShortcuts] = useState<boolean>(false);
+  const [midiDeviceCount, setMidiDeviceCount] = useState<number>(0);
+
 
   const [quickInput, setQuickInput] = useState<string>("");
   const [quickSlides, setQuickSlides] = useState<any[] | null>(null);
@@ -615,6 +617,89 @@ export function Presenter({
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
   }, [slides.length, setCurrentIdx, onClose, activeSongSections]);
+  // Stream Deck & WebMIDI Foot-Pedal Listener
+  useEffect(() => {
+    const nav = navigator as any;
+    if (!nav.requestMIDIAccess) return;
+
+    let midiAccessObj: any = null;
+
+    const handleMidiMessage = (msg: any) => {
+      const [status, data1, data2] = msg.data || [];
+      const cmd = status & 0xf0;
+
+      // Note On (0x90 with velocity > 0)
+      if (cmd === 0x90 && data2 > 0) {
+        if (data1 === 60) {
+          setAutoLoopActive(false);
+          setCurrentIdx((i: number) => Math.min(i + 1, slides.length - 1));
+        } else if (data1 === 59) {
+          setAutoLoopActive(false);
+          setCurrentIdx((i: number) => Math.max(i - 1, 0));
+        } else if (data1 === 61) {
+          setIsBlackout((b) => !b);
+        } else if (data1 === 62) {
+          setIsCleared((c) => !c);
+        } else if (data1 >= 48 && data1 <= 56) {
+          const pillIdx = data1 - 48;
+          if (activeSongSections[pillIdx]) {
+            setAutoLoopActive(false);
+            setCurrentIdx(activeSongSections[pillIdx].slideIdx);
+          }
+        }
+      }
+
+      // Control Change (0xB0 with value >= 64) - standard foot pedals
+      if (cmd === 0xb0 && data2 >= 64) {
+        if (data1 === 64 || data1 === 20) {
+          setAutoLoopActive(false);
+          setCurrentIdx((i: number) => Math.min(i + 1, slides.length - 1));
+        } else if (data1 === 65 || data1 === 21) {
+          setAutoLoopActive(false);
+          setCurrentIdx((i: number) => Math.max(i - 1, 0));
+        } else if (data1 === 66 || data1 === 22) {
+          setIsBlackout((b) => !b);
+        } else if (data1 === 67 || data1 === 23) {
+          setIsCleared((c) => !c);
+        }
+      }
+
+      // Program Change (0xC0)
+      if (cmd === 0xc0) {
+        if (data1 === 0) {
+          setAutoLoopActive(false);
+          setCurrentIdx((i: number) => Math.min(i + 1, slides.length - 1));
+        } else if (data1 === 1) {
+          setAutoLoopActive(false);
+          setCurrentIdx((i: number) => Math.max(i - 1, 0));
+        }
+      }
+    };
+
+    const bindInputs = (access: any) => {
+      const inputs = Array.from(access.inputs.values());
+      setMidiDeviceCount(inputs.length);
+      inputs.forEach((input: any) => {
+        input.onmidimessage = handleMidiMessage;
+      });
+    };
+
+    nav.requestMIDIAccess().then((access: any) => {
+      midiAccessObj = access;
+      bindInputs(access);
+      access.onstatechange = () => bindInputs(access);
+    }).catch(() => {
+      // Browser denied or no MIDI hardware
+    });
+
+    return () => {
+      if (midiAccessObj) {
+        midiAccessObj.inputs.forEach((input: any) => {
+          input.onmidimessage = null;
+        });
+      }
+    };
+  }, [slides.length, setCurrentIdx, activeSongSections]);
 
   async function handleQuickProject(e: React.FormEvent) {
     e.preventDefault();
@@ -1013,7 +1098,23 @@ export function Presenter({
           <span style={{ fontSize: "0.74rem", fontWeight: 600, padding: "0.2rem 0.6rem", borderRadius: "999px", background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.1)", color: "#CBD5E1" }}>
             {currentIdx + 1} / {slides.length}
           </span>
-        </div>
+                 {midiDeviceCount > 0 && (
+         <span
+           title={`${midiDeviceCount} MIDI / Stream Deck device connected`}
+           style={{
+             fontSize: "0.7rem",
+             fontWeight: 700,
+             padding: "0.2rem 0.55rem",
+             borderRadius: "999px",
+             background: "rgba(16, 185, 129, 0.18)",
+             border: "1px solid rgba(16, 185, 129, 0.45)",
+             color: "#6EE7B7",
+           }}
+         >
+           MIDI Ready ({midiDeviceCount})
+         </span>
+       )}
+       </div>
 
         <form onSubmit={handleQuickProject} style={{ display: "flex", alignItems: "center", gap: "0.35rem", flex: "1 1 180px", maxWidth: "290px" }}>
           <input
@@ -1453,6 +1554,17 @@ export function Presenter({
               </div>
             ))}
           </div>
+                <div style={{ marginTop: "0.95rem", paddingTop: "0.85rem", borderTop: "1px solid rgba(255,255,255,0.1)" }}>
+           <div style={{ fontSize: "0.72rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "#6EE7B7", marginBottom: "0.45rem" }}>
+             Stream Deck &amp; WebMIDI Foot-Pedal Triggers
+           </div>
+           <div style={{ fontSize: "0.74rem", color: "#94A3B8", lineHeight: 1.5 }}>
+             <div><strong style={{ color: "#E2E8F0" }}>Next Slide:</strong> Note C3 (60) • Pedal CC 64 • PC 0</div>
+             <div><strong style={{ color: "#E2E8F0" }}>Previous Slide:</strong> Note B2 (59) • Pedal CC 65 • PC 1</div>
+             <div><strong style={{ color: "#E2E8F0" }}>Blackout / Clear:</strong> Note C#3 (61) / D3 (62) • CC 66 / 67</div>
+             <div><strong style={{ color: "#E2E8F0" }}>Section Jump 1–9:</strong> Notes C2–G#2 (48–56)</div>
+           </div>
+         </div>
         </div>
       </div>
     )}
