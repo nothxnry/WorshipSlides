@@ -144,3 +144,81 @@ export function renderChordProHtml(text: string): string {
     })
     .join('');
 }
+
+
+const GEMINI_API_KEY_STORAGE = 'ws_gemini_api_key_v1';
+
+export function getSavedGeminiApiKey(): string {
+  try {
+    return localStorage.getItem(GEMINI_API_KEY_STORAGE) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function setSavedGeminiApiKey(key: string): void {
+  try {
+    localStorage.setItem(GEMINI_API_KEY_STORAGE, (key || '').trim());
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export async function generateAiChordsForSong(
+  title: string,
+  artist: string,
+  targetKey: string,
+  rawLyrics: string
+): Promise<string> {
+  const apiKey = getSavedGeminiApiKey();
+  if (!apiKey) {
+    throw new Error('Add your free Google AI Studio API key in Settings → General first.');
+  }
+  const cleanLyrics = stripChordsFromText(rawLyrics || '').trim();
+  if (!cleanLyrics) {
+    throw new Error('Add or Auto-Fill the song lyrics first.');
+  }
+  const keyLabel = (targetKey || 'G').trim();
+
+  const prompt = [
+    `You are an expert worship music director creating a ChordPro chord chart.`,
+    `Song Title: "${title || 'Worship Song'}"${artist ? ` by "${artist}"` : ''}.`,
+    `Target Musical Key: ${keyLabel}.`,
+    `Task: Insert accurate ChordPro inline chords in square brackets (e.g. [${keyLabel}], [C2], [Em7], [D/F#]) directly before the exact syllables where chord changes occur for this song.`,
+    `Strict Rules:`,
+    `1. Do NOT change, add, or remove any words or line breaks from the lyrics below.`,
+    `2. Keep existing section tags like [Verse 1], [Chorus], [Bridge] untouched.`,
+    `3. Return ONLY the ChordPro lyrics text—no markdown code fences, no intro, no explanation.`,
+    ``,
+    `Lyrics:`,
+    cleanLyrics,
+  ].join('\n');
+
+  const endpoint = `https://googleapis.com{encodeURIComponent(apiKey)}`;
+  const res = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { temperature: 0.2 },
+    }),
+  });
+
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    const msg = errData?.error?.message || `API error (${res.status})`;
+    throw new Error(msg);
+  }
+
+  const data = await res.json();
+  const outputText: string = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  const cleanedOutput = outputText
+    .replace(/^```[a-z]*\(\r?\n?/i, '') .replace(/\r\)?\n?```$/i, '')
+    .trim();
+
+  if (!cleanedOutput || !hasChordProMarkup(cleanedOutput)) {
+    throw new Error('AI did not return valid chords—try again or check your API key.');
+  }
+
+  return cleanedOutput;
+}
