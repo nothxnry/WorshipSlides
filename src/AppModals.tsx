@@ -742,19 +742,20 @@ export function SongModal({ title, song, setSong, onSubmit, onClose, submitLabel
             />
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.45rem' }}>
               <button
                 type="button"
                 onClick={handleAutoFill}
                 disabled={fetching}
                 style={{
-                  padding: '0.5rem 0.85rem', borderRadius: '0.7rem',
+                  padding: '0.48rem 0.75rem', borderRadius: '0.65rem',
                   background: 'var(--accent-soft)', color: 'var(--accent)',
-                  fontSize: '0.8rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.4rem'
+                  fontSize: '0.78rem', fontWeight: 600, whiteSpace: 'nowrap',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.38rem'
                 }}
               >
-                <Sparkles size={14} /> {fetching ? 'Searching...' : 'Auto-Fill Lyrics'}
+                <Sparkles size={13} style={{ flexShrink: 0 }} /> {fetching ? 'Searching...' : 'Auto-Fill Lyrics'}
               </button>
 
               <button
@@ -765,22 +766,24 @@ export function SongModal({ title, song, setSong, onSubmit, onClose, submitLabel
                   setFetchMsg(`Reorganized into ${maxLinesPerSlide}-line slides!`);
                 }}
                 style={{
-                  padding: '0.5rem 0.85rem', borderRadius: '0.7rem',
+                  padding: '0.48rem 0.75rem', borderRadius: '0.65rem',
                   border: '1px solid var(--border-outer)', background: 'var(--surface-solid)',
-                  color: 'var(--ink)', fontSize: '0.8rem', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '0.35rem'
+                  color: 'var(--ink)', fontSize: '0.78rem', fontWeight: 500, whiteSpace: 'nowrap',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.38rem'
                 }}
               >
-                <Scissors size={13} /> Auto-Split ({slideCount} slides)
+                <Scissors size={13} style={{ flexShrink: 0 }} /> Auto-Split ({slideCount} {slideCount === 1 ? 'slide' : 'slides'})
               </button>
-                            <label
+
+              <label
                 style={{
-                  padding: '0.5rem 0.85rem', borderRadius: '0.7rem',
+                  padding: '0.48rem 0.75rem', borderRadius: '0.65rem',
                   border: '1px solid var(--border-outer)', background: 'var(--surface-solid)',
-                  color: 'var(--ink)', fontSize: '0.8rem', fontWeight: 500, cursor: 'pointer',
-                  display: 'inline-flex', alignItems: 'center', gap: '0.35rem'
+                  color: 'var(--ink)', fontSize: '0.78rem', fontWeight: 500, whiteSpace: 'nowrap',
+                  cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.38rem'
                 }}
               >
-                Import .cho
+                <Upload size={13} style={{ flexShrink: 0 }} /> Import .cho Chart
                 <input
                   type="file"
                   accept=".cho,.chordpro,.txt"
@@ -813,7 +816,7 @@ export function SongModal({ title, song, setSong, onSubmit, onClose, submitLabel
                     return;
                   }
                   if (!hasChordProMarkup(song.lyrics || '')) {
-                    setFetchMsg('Paste ChordPro [G] lyrics or click "Import .cho" first.');
+                    setFetchMsg('Paste ChordPro [G] lyrics or click "Import .cho Chart" first.');
                     return;
                   }
                   const fromKey = detectFirstChordKey(song.lyrics || '');
@@ -823,58 +826,20 @@ export function SongModal({ title, song, setSong, onSubmit, onClose, submitLabel
                   setFetchMsg(`Transposed chords to ${song.key.trim().toUpperCase()}!`);
                 }}
                 style={{
-                  padding: '0.5rem 0.85rem', borderRadius: '0.7rem',
+                  padding: '0.48rem 0.75rem', borderRadius: '0.65rem',
                   border: '1px solid rgba(245,158,11,0.4)', background: 'rgba(245,158,11,0.14)',
-                  color: '#D97706', fontSize: '0.8rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.35rem'
+                  color: '#D97706', fontSize: '0.78rem', fontWeight: 600, whiteSpace: 'nowrap',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.38rem'
                 }}
               >
-                Transpose ({song.key?.trim() || 'Key'})
+                Transpose to {song.key?.trim() ? song.key.trim().toUpperCase() : 'Key'}
               </button>
-
-                          <button
-                type="button"
-                      onClick={async () => {
-                    if (!song.key?.trim()) {
-                      setFetchMsg('Enter a musical key (e.g. G, C, D) first!');
-                      return;
-                    }
-                    setFetching(true);
-                    setFetchMsg('Searching song chords...');
-                    const res = await lookupAndTransposeSongChords(
-                      song.title || '',
-                      song.artist || '',
-                      song.key,
-                      song.lyrics || ''
-                    );
-                    setFetching(false);
-                    if (res.source === 'not-found') {
-                      setFetchMsg('No verified online chart found—paste ChordPro [G] lyrics to transpose.');
-                      return;
-                    }
-                    const formatted = formatLyricsForSlides(res.lyrics, maxLinesPerSlide);
-                    setSong({ ...song, lyrics: formatted });
-                    setFetchMsg(
-                      res.source === 'transposed'
-                        ? `Transposed chords to ${song.key.trim().toUpperCase()}!`
-                        : `Loaded & transposed verified chart to ${song.key.trim().toUpperCase()}!`
-                    );
-                  }}
-
-                disabled={fetching}
-                style={{
-                  padding: '0.5rem 0.85rem', borderRadius: '0.7rem',
-                  border: '1px solid rgba(245,158,11,0.4)', background: 'rgba(245,158,11,0.14)',
-                  color: '#D97706', fontSize: '0.8rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.35rem'
-                }}
-              >
-                Auto-Chords ({song.key?.trim() || 'Key'})
-              </button>
-              </div>
+            </div>
 
             {fetchMsg && (
-              <span style={{ fontSize: '0.75rem', color: fetchMsg.startsWith('Loaded') || fetchMsg.startsWith('Lyrics') || fetchMsg.startsWith('Reorganized') ? '#16A34A' : 'var(--muted)' }}>
+              <div style={{ fontSize: '0.75rem', textAlign: 'center', color: fetchMsg.startsWith('Loaded') || fetchMsg.startsWith('Lyrics') || fetchMsg.startsWith('Reorganized') || fetchMsg.startsWith('Transposed') ? '#16A34A' : 'var(--muted)' }}>
                 {fetchMsg}
-              </span>
+              </div>
             )}
           </div>
 
