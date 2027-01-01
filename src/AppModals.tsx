@@ -8,7 +8,6 @@ import { CustomSlideEditor } from './CustomSlideEditor';
 import { fetchBibleSlides } from './bibleHelper';
 import { parseChordProFileText } from './chordHelper';
 
-
 export function formatLyricsForSlides(raw: string, maxLines = 4): string {
   if (!raw) return '';
   const cleaned = raw
@@ -499,34 +498,9 @@ export function SettingsModal({
                 />
               )}
             </div>
-
-            <div style={{ padding: '0.85rem 1rem', borderRadius: '0.85rem', border: '1px solid var(--border-outer)', background: 'var(--surface-solid)', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-              <div>
-                <div style={{ fontSize: '0.875rem', fontWeight: 600 }}>Google AI Studio Key (AI Auto-Chords)</div>
-                <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>
-                  Free key from{' '}
-                  <a
-                    href="https://google.com"
-                    target="_blank"
-                    rel="noreferrer"
-                    style={{ color: 'var(--accent)', textDecoration: 'underline' }}
-                  >
-                    google.com
-                  </a>{' '}
-                  to auto-generate accurate song chords
-                </div>
-              </div>
-              <input
-                type="password"
-                placeholder="Paste AIzaSy... Gemini API key"
-                defaultValue={getSavedGeminiApiKey()}
-                onChange={(e) => setSavedGeminiApiKey(e.target.value)}
-                style={{ padding: '0.45rem 0.75rem', fontSize: '0.8rem' }}
-              />
-            </div>
           </div>
         ) : (
-          <div>
+                <div>
             <div
               className={!hasMediaBackground ? selectedBg.className : ''}
               style={{
@@ -763,20 +737,20 @@ export function SongModal({ title, song, setSong, onSubmit, onClose, submitLabel
             />
           </div>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.45rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.45rem' }}>
               <button
                 type="button"
                 onClick={handleAutoFill}
                 disabled={fetching}
                 style={{
-                  padding: '0.48rem 0.75rem', borderRadius: '0.65rem',
+                  padding: '0.48rem 0.65rem', borderRadius: '0.65rem',
                   background: 'var(--accent-soft)', color: 'var(--accent)',
-                  fontSize: '0.78rem', fontWeight: 600, whiteSpace: 'nowrap',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.38rem'
+                  fontSize: '0.76rem', fontWeight: 600, whiteSpace: 'nowrap',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem'
                 }}
               >
-                <Sparkles size={13} style={{ flexShrink: 0 }} /> {fetching ? 'Searching...' : 'Auto-Fill Lyrics'}
+                <Sparkles size={13} style={{ flexShrink: 0 }} /> {fetching ? 'Searching...' : 'Auto-Fill'}
               </button>
 
               <button
@@ -787,24 +761,24 @@ export function SongModal({ title, song, setSong, onSubmit, onClose, submitLabel
                   setFetchMsg(`Reorganized into ${maxLinesPerSlide}-line slides!`);
                 }}
                 style={{
-                  padding: '0.48rem 0.75rem', borderRadius: '0.65rem',
+                  padding: '0.48rem 0.65rem', borderRadius: '0.65rem',
                   border: '1px solid var(--border-outer)', background: 'var(--surface-solid)',
-                  color: 'var(--ink)', fontSize: '0.78rem', fontWeight: 500, whiteSpace: 'nowrap',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.38rem'
+                  color: 'var(--ink)', fontSize: '0.76rem', fontWeight: 500, whiteSpace: 'nowrap',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem'
                 }}
               >
-                <Scissors size={13} style={{ flexShrink: 0 }} /> Auto-Split ({slideCount} {slideCount === 1 ? 'slide' : 'slides'})
+                <Scissors size={13} style={{ flexShrink: 0 }} /> Split ({slideCount})
               </button>
 
               <label
                 style={{
-                  padding: '0.48rem 0.75rem', borderRadius: '0.65rem',
+                  padding: '0.48rem 0.65rem', borderRadius: '0.65rem',
                   border: '1px solid var(--border-outer)', background: 'var(--surface-solid)',
-                  color: 'var(--ink)', fontSize: '0.78rem', fontWeight: 500, whiteSpace: 'nowrap',
-                  cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.38rem'
+                  color: 'var(--ink)', fontSize: '0.76rem', fontWeight: 500, whiteSpace: 'nowrap',
+                  cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem'
                 }}
               >
-                <Upload size={13} style={{ flexShrink: 0 }} /> Import .cho Chart
+                <Upload size={13} style={{ flexShrink: 0 }} /> Import .cho
                 <input
                   type="file"
                   accept=".cho,.chordpro,.txt"
@@ -823,78 +797,15 @@ export function SongModal({ title, song, setSong, onSubmit, onClose, submitLabel
                       copyright: parsed.copyright || song.copyright || '',
                       lyrics: formatLyricsForSlides(parsed.lyrics, maxLinesPerSlide),
                     });
-                    setFetchMsg(`Loaded ChordPro file${parsed.key ? ` (Key: ${parsed.key})` : ''}!`);
+                    setFetchMsg(`Imported .cho lyrics${parsed.key ? ` (Key: ${parsed.key})` : ''}!`);
                     e.target.value = '';
                   }}
                 />
               </label>
-
-              <button
-                type="button"
-                onClick={() => {
-                  if (!song.key?.trim()) {
-                    setFetchMsg('Enter a target Key (e.g. G, C, D) first!');
-                    return;
-                  }
-                  if (!hasChordProMarkup(song.lyrics || '')) {
-                    setFetchMsg('Paste ChordPro [G] lyrics or click "Import .cho Chart" first.');
-                    return;
-                  }
-                  const fromKey = detectFirstChordKey(song.lyrics || '');
-                  if (!fromKey) return;
-                  const transposed = transposeChordProLyrics(song.lyrics, fromKey, song.key);
-                  setSong({ ...song, lyrics: transposed });
-                  setFetchMsg(`Transposed chords to ${song.key.trim().toUpperCase()}!`);
-                }}
-                style={{
-                  padding: '0.48rem 0.75rem', borderRadius: '0.65rem',
-                  border: '1px solid var(--border-outer)', background: 'var(--surface-solid)',
-                  color: 'var(--ink)', fontSize: '0.78rem', fontWeight: 500, whiteSpace: 'nowrap',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.38rem'
-                }}
-              >
-                Transpose to {song.key?.trim() ? song.key.trim().toUpperCase() : 'Key'}
-              </button>
-
-              <button
-                type="button"
-                disabled={fetching}
-                onClick={async () => {
-                  if (!song.key?.trim()) {
-                    setFetchMsg('Enter a target Key (e.g. G, C, D) first!');
-                    return;
-                  }
-                  setFetching(true);
-                  setFetchMsg('Generating AI chords...');
-                  try {
-                    const chorded = await generateAiChordsForSong(
-                      song.title || '',
-                      song.artist || '',
-                      song.key,
-                      song.lyrics || ''
-                    );
-                    setSong({ ...song, lyrics: formatLyricsForSlides(chorded, maxLinesPerSlide) });
-                    setFetchMsg(`AI chords generated in key of ${song.key.trim().toUpperCase()}!`);
-                  } catch (err: any) {
-                    setFetchMsg(err?.message || 'Could not generate AI chords.');
-                  } finally {
-                    setFetching(false);
-                  }
-                }}
-                style={{
-                  gridColumn: '1 / -1',
-                  padding: '0.5rem 0.75rem', borderRadius: '0.65rem',
-                  border: '1px solid rgba(245,158,11,0.45)', background: 'rgba(245,158,11,0.16)',
-                  color: '#D97706', fontSize: '0.78rem', fontWeight: 700, whiteSpace: 'nowrap',
-                  display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.38rem'
-                }}
-              >
-                <Sparkles size={13} style={{ flexShrink: 0 }} /> {fetching ? 'Generating Chords...' : `AI Auto-Chords (${song.key?.trim() ? song.key.trim().toUpperCase() : 'Key'})`}
-              </button>
             </div>
 
             {fetchMsg && (
-              <div style={{ fontSize: '0.75rem', textAlign: 'center', color: fetchMsg.startsWith('Loaded') || fetchMsg.startsWith('Lyrics') || fetchMsg.startsWith('Reorganized') || fetchMsg.startsWith('Transposed') || fetchMsg.startsWith('AI chords') ? '#16A34A' : 'var(--muted)' }}>
+              <div style={{ fontSize: '0.75rem', textAlign: 'center', color: fetchMsg.startsWith('Loaded') || fetchMsg.startsWith('Lyrics') || fetchMsg.startsWith('Reorganized') || fetchMsg.startsWith('Imported') ? '#16A34A' : 'var(--muted)' }}>
                 {fetchMsg}
               </div>
             )}
@@ -903,7 +814,7 @@ export function SongModal({ title, song, setSong, onSubmit, onClose, submitLabel
           <textarea
             rows={7}
             required
-            placeholder="Click Auto-Fill Lyrics above or paste lyrics here (use [Verse 1], [Chorus], [Bridge] for jump pills)..."
+            placeholder="Click Auto-Fill above or paste lyrics here (use [Verse 1], [Chorus], [Bridge] for jump pills)..."
             value={song.lyrics || ''}
             onChange={(e) => setSong({ ...song, lyrics: e.target.value })}
           />
@@ -1256,3 +1167,4 @@ export function SetlistModal({
     </div>
   );
 }
+
