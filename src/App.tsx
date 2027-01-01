@@ -665,8 +665,117 @@ export default function App() {
       .forEach((stanza: string) => out.push({ title: '', body: stanza, isTitle: false }));
     downloadAsPptx(song.title || 'WorshipSlides-Song', out);
   }
+  function handleExportWorshipBundle(setlistItem: any) {
+    exportWorshipBundle(setlistItem, songs);
+  }
+
+  async function handleImportWorshipBundle(file: File) {
+    try {
+      const bundle = await parseWorshipBundleFile(file);
+      const idMap: Record<string, string> = {};
+      const updatedSongsList = [...songs];
+
+      for (const emb of bundle.embeddedSongs || []) {
+        const existingMatch = updatedSongsList.find(
+          (s) =>
+            s.id === emb.id ||
+            ((s.title || '').trim().toLowerCase() === (emb.title || '').trim().toLowerCase() &&
+              (s.artist || '').trim().toLowerCase() === (emb.artist || '').trim().toLowerCase())
+        );
+
+        if (existingMatch) {
+          idMap[emb.id] = existingMatch.id;
+        } else {
+          const localFallbackId = `offline-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+          const newSongRecord = {
+            id: localFallbackId,
+            title: emb.title,
+            artist: emb.artist || '',
+            key: emb.key || '',
+            lyrics: emb.lyrics || '',
+            ccli_number: emb.ccli_number || '',
+            copyright: emb.copyright || '',
+            default_bg_id: emb.default_bg_id || '',
+          };
+
+          try {
+            const { data } = await supabase
+              .from('songs')
+              .insert([{
+                title: emb.title,
+                artist: emb.artist || '',
+                key: emb.key || '',
+                lyrics: emb.lyrics || '',
+                ccli_number: emb.ccli_number || '',
+                copyright: emb.copyright || '',
+                default_bg_id: emb.default_bg_id || '',
+                user_id: session?.user?.id,
+              }])
+              .select();
+            if (data?.[0]?.id) {
+              newSongRecord.id = data[0].id;
+            }
+          } catch {
+            // Offline mode fallback
+          }
+
+          idMap[emb.id] = newSongRecord.id;
+          updatedSongsList.unshift(newSongRecord);
+          if (emb.ccli_number || emb.copyright) {
+            setSongLicense(newSongRecord.id, {
+              ccliNumber: emb.ccli_number || '',
+              copyright: emb.copyright || '',
+            });
+          }
+        }
+      }
+
+      setSongs(updatedSongsList);
+      localStorage.setItem('ws_cache_songs', JSON.stringify(updatedSongsList));
+
+      const remappedItems = bundle.items.map((entry: any) => {
+        if (typeof entry === 'string') {
+          return { type: 'song', id: idMap[entry] || entry, bgId: '' };
+        }
+        if (entry && typeof entry === 'object' && entry.type === 'song') {
+          return { ...entry, id: idMap[entry.id] || entry.id };
+        }
+        return entry;
+      });
+
+      const offlineSetlist = {
+        id: `offline-setlist-${Date.now()}`,
+        title: bundle.setlistTitle,
+        song_ids: remappedItems,
+      };
+
+      try {
+        const { data, error } = await supabase
+          .from('setlist')
+          .insert([{
+            title: bundle.setlistTitle,
+            song_ids: remappedItems,
+            user_id: session?.user?.id,
+          }])
+          .select();
+        if (!error && data?.[0]) {
+          fetchData();
+          return;
+        }
+      } catch {
+        // Offline mode fallback
+      }
+
+      const nextSetlists = [offlineSetlist, ...setlists];
+      setSetlists(nextSetlists);
+      localStorage.setItem('ws_cache_setlists', JSON.stringify(nextSetlists));
+    } catch (err: any) {
+      alert(err?.message || 'Could not import that .worship bundle file.');
+    }
+  }
 
   function buildSlidesForSong(song: any, bgId = '') {
+   
     const effectiveBgId = bgId || songBgMap[song.id] || song.default_bg_id || '';
     const licenses = getSongLicenses();
     const meta = licenses[song.id] || licenses[song.title] || {};
