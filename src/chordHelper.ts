@@ -23,6 +23,14 @@ export function transposeChordToken(chord: string, semitones: number, useFlats: 
   });
 }
 
+export function detectFirstChordKey(text: string): string {
+  CHORD_TOKEN_REGEX.lastIndex = 0;
+  const m = CHORD_TOKEN_REGEX.exec(text || '');
+  if (!m) return '';
+  const rootMatch = m[1].match(/^([A-G][#b]?)/);
+  return rootMatch ? rootMatch[1] : '';
+}
+
 export function transposeChordProLyrics(text: string, fromKey: string, toKey: string): string {
   if (!text || !fromKey || !toKey) return text;
   const cleanFrom = fromKey.trim().replace(/m(in|ajor)?$/i, '');
@@ -49,125 +57,74 @@ export function hasChordProMarkup(text: string): boolean {
   return CHORD_TOKEN_REGEX.test(text);
 }
 
-const KEY_FAMILIES: Record<string, { I: string; IV: string; V: string; vi: string }> = {
-  C:  { I: 'C',  IV: 'F',  V: 'G',  vi: 'Am' },
-  'C#': { I: 'C#', IV: 'F#', V: 'G#', vi: 'A#m' },
-  Db: { I: 'Db', IV: 'Gb', V: 'Ab', vi: 'Bbm' },
-  D:  { I: 'D',  IV: 'G',  V: 'A',  vi: 'Bm' },
-  Eb: { I: 'Eb', IV: 'Ab', V: 'Bb', vi: 'Cm' },
-  E:  { I: 'E',  IV: 'A',  V: 'B',  vi: 'C#m' },
-  F:  { I: 'F',  IV: 'Bb', V: 'C',  vi: 'Dm' },
-  'F#': { I: 'F#', IV: 'B',  V: 'C#', vi: 'D#m' },
-  Gb: { I: 'Gb', IV: 'Cb', V: 'Db', vi: 'Ebm' },
-  G:  { I: 'G',  IV: 'C',  V: 'D',  vi: 'Em' },
-  Ab: { I: 'Ab', IV: 'Db', V: 'Eb', vi: 'Fm' },
-  A:  { I: 'A',  IV: 'D',  V: 'E',  vi: 'F#m' },
-  Bb: { I: 'Bb', IV: 'Eb', V: 'F',  vi: 'Gm' },
-  B:  { I: 'B',  IV: 'E',  V: 'F#', vi: 'G#m' },
-};
-
-function generateFallbackChords(rawLyrics: string, rawKey: string): string {
-  const cleanedKey = (rawKey || '').trim().replace(/m(in|ajor)?$/i, '');
-  const normalizedKey = cleanedKey.charAt(0).toUpperCase() + cleanedKey.slice(1);
-  const fam = KEY_FAMILIES[normalizedKey] || KEY_FAMILIES['G'];
-
-  const cleanText = stripChordsFromText(rawLyrics);
-  const lines = cleanText.split('\r\n').join('\n').split('\n');
-  let sectionType: 'verse' | 'chorus' | 'bridge' = 'verse';
-  let lineInSection = 0;
-
-  return lines
-    .map((line) => {
-      const trimmed = line.trim();
-      if (!trimmed) {
-        lineInSection = 0;
-        return '';
-      }
-      if (/^\[.*\]$/.test(trimmed) || /^(verse|chorus|pre-?chorus|bridge|tag|outro|intro)\s*\d*:?$/i.test(trimmed)) {
-        const lower = trimmed.toLowerCase();
-        if (lower.includes('chorus')) sectionType = 'chorus';
-        else if (lower.includes('bridge')) sectionType = 'bridge';
-        else sectionType = 'verse';
-        lineInSection = 0;
-        return trimmed;
-      }
-
-      const progression =
-        sectionType === 'chorus'
-          ? [fam.IV, fam.I, fam.V, fam.vi]
-          : sectionType === 'bridge'
-          ? [fam.vi, fam.IV, fam.I, fam.V]
-          : [fam.I, fam.V, fam.vi, fam.IV];
-
-      const c1 = progression[(lineInSection * 2) % progression.length];
-      const c2 = progression[(lineInSection * 2 + 1) % progression.length];
-      lineInSection += 1;
-
-      const words = trimmed.split(/\s+/);
-      if (words.length <= 2) return `[${c1}]${trimmed}`;
-      const mid = Math.ceil(words.length / 2);
-      return `[${c1}]${words.slice(0, mid).join(' ')} [${c2}]${words.slice(mid).join(' ')}`;
-    })
-    .join('\n');
-}
-
 export async function lookupAndTransposeSongChords(
   title: string,
   artist: string,
   targetKey: string,
   existingLyrics: string
-): Promise<{ lyrics: string; source: 'database' | 'generated'; detectedOriginalKey?: string }> {
-  const cleanTitle = (title || '').trim();
-  const cleanArtist = (artist || '').trim();
+): Promise<{ lyrics: string; source: 'transposed' | 'database' | 'not-found' }> {
   const desiredKey = (targetKey || '').trim();
 
+  // 1. If lyrics already contain ChordPro brackets (e.g. pasted from SongSelect), transpose them cleanly
+  if (hasChordProMarkup(existingLyrics)) {
+    const currentKey = detectFirstChordKey(existingLyrics);
+    if (currentKey && desiredKey) {
+      return {
+        lyrics: transposeChordProLyrics(existingLyrics, currentKey, desiredKey),
+        source: 'transposed',
+      };
+    }
+    return { lyrics: existingLyrics, source: 'transposed' };
+  }
+
+  // 2. Otherwise look up a verified ChordPro (.cho) chart online (never guess fake chords)
+  const cleanTitle = (title || '').trim();
+  const cleanArtist = (artist || '').trim();
   if (cleanTitle) {
     try {
-      const q = encodeURIComponent(`${cleanTitle} ${cleanArtist} extension:cho`.trim());
+      const q = encodeURIComponent(`"${cleanTitle}" ${cleanArtist} extension:cho`.trim());
       const res = await fetch(`https://github.com{q}&per_page=3`, {
         headers: { Accept: 'application/vnd.github.v3+json' },
       });
       if (res.ok) {
         const data = await res.json();
-        const firstItem = data?.items?.[0];
-        if (firstItem?.html_url) {
-          const rawUrl = firstItem.html_url
+        for (const item of data?.items || []) {
+          if (!item?.html_url) continue;
+          const rawUrl = item.html_url
             .replace('https://github.com', 'https://githubusercontent.com')
             .replace('/blob/', '/');
           const fileRes = await fetch(rawUrl);
-          if (fileRes.ok) {
-            const choText = await fileRes.text();
-            const keyMatch = choText.match(/\{(?:key|k)\s*:\s*([A-G][#b]?m?)\}/i);
-            const origKey = keyMatch ? keyMatch[1] : desiredKey;
-            const cleanedCho = choText
-              .replace(/\{(?:title|t|subtitle|st|artist|key|k|tempo|time|ccli|copyright)\s*:[^}]*\}\r?\n?/gi, '')
-              .replace(/\{(?:start_of_chorus|soc)\}/gi, '[Chorus]')
-              .replace(/\{(?:end_of_chorus|eoc)\}/gi, '')
-              .replace(/\{(?:start_of_verse|sov)[^}]*\}/gi, '[Verse]')
-              .replace(/\{(?:end_of_verse|eov)\}/gi, '')
-              .replace(/\{(?:start_of_bridge|sob)\}/gi, '[Bridge]')
-              .replace(/\{(?:end_of_bridge|eob)\}/gi, '')
-              .replace(/\{comment\s*:\s*([^}]+)\}/gi, '[$1]')
-              .trim();
+          if (!fileRes.ok) continue;
+          const choText = await fileRes.text();
+          if (!choText.toLowerCase().includes(cleanTitle.toLowerCase())) continue;
 
-            if (hasChordProMarkup(cleanedCho)) {
-              const transposed = desiredKey
-                ? transposeChordProLyrics(cleanedCho, origKey, desiredKey)
-                : cleanedCho;
-              return { lyrics: transposed, source: 'database', detectedOriginalKey: origKey };
-            }
+          const keyMatch = choText.match(/\{(?:key|k)\s*:\s*([A-G][#b]?m?)\}/i);
+          const cleanedCho = choText
+            .replace(/\{(?:title|t|subtitle|st|artist|key|k|tempo|time|ccli|copyright)\s*:[^}]*\}\r?\n?/gi, '')
+            .replace(/\{(?:start_of_chorus|soc)\}/gi, '[Chorus]')
+            .replace(/\{(?:end_of_chorus|eoc)\}/gi, '')
+            .replace(/\{(?:start_of_verse|sov)[^}]*\}/gi, '[Verse]')
+            .replace(/\{(?:end_of_verse|eov)\}/gi, '')
+            .replace(/\{(?:start_of_bridge|sob)\}/gi, '[Bridge]')
+            .replace(/\{(?:end_of_bridge|eob)\}/gi, '')
+            .replace(/\{comment\s*:\s*([^}]+)\}/gi, '[$1]')
+            .trim();
+
+          if (hasChordProMarkup(cleanedCho)) {
+            const origKey = keyMatch ? keyMatch[1] : detectFirstChordKey(cleanedCho);
+            const transposed = origKey && desiredKey
+              ? transposeChordProLyrics(cleanedCho, origKey, desiredKey)
+              : cleanedCho;
+            return { lyrics: transposed, source: 'database' };
           }
         }
       }
     } catch {
-      // Fallback if offline or rate-limited
+      // Ignore network issues
     }
   }
 
-  return {
-    lyrics: generateFallbackChords(existingLyrics, desiredKey || 'G'),
-    source: 'generated',
-  };
+  return { lyrics: existingLyrics, source: 'not-found' };
 }
 
 export function renderChordProHtml(text: string): string {
