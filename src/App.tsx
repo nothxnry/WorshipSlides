@@ -1110,6 +1110,9 @@ export default function App() {
             onChangeSetlistItemBg={handleChangeSetlistItemBg}
             onImportPptxToSetlist={handleImportPptxToSetlist}
             onExportSetlistPptx={handleExportSetlistPptx}
+            onExportWorshipBundle={handleExportWorshipBundle}
+            onImportWorshipBundle={handleImportWorshipBundle}
+
           />
         ) : (
           <SongsView
