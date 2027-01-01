@@ -6,7 +6,6 @@ import { getProjectionHistory, clearProjectionHistory, getSongLicenses, setSongL
 import { lookupSongMetadataAndLyrics } from './ccliAutoTag';
 import { CustomSlideEditor } from './CustomSlideEditor';
 import { fetchBibleSlides } from './bibleHelper';
-import { lookupAndTransposeSongChords } from './chordHelper';
 import {
   hasChordProMarkup,
   detectFirstChordKey,
