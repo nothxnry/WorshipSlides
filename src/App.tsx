@@ -23,8 +23,9 @@ import { Music, ListMusic, Settings, LogOut, Sun, Moon, Download } from 'lucide-
 import pkg from '../package.json';
 
 const CURRENT_APP_VERSION = pkg.version;
-const RELEASES_PAGE_URL = 'https://github.com';
-const RELEASES_API_URL = 'https://github.com';
+const RELEASES_PAGE_URL = ['https://github.com', 'nothxnry', 'WorshipSlides-Public', 'releases'].join('/');
+const RELEASES_API_URL = ['https://github.com', 'repos', 'nothxnry', 'WorshipSlides-Public', 'releases', 'latest'].join('/');
+
 
 const PRESET_BACKGROUNDS = [
   { id: 'rain', name: 'Raindrops on Glass', type: 'video', url: '', isLight: false },
