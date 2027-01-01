@@ -767,7 +767,44 @@ export function SongModal({ title, song, setSong, onSubmit, onClose, submitLabel
               >
                 <Scissors size={13} /> Auto-Split ({slideCount} slides)
               </button>
-            </div>
+                          <button
+                type="button"
+                onClick={async () => {
+                  if (!song.key?.trim()) {
+                    setFetchMsg('Enter a musical key (e.g. G, C, D) first!');
+                    return;
+                  }
+                  setFetching(true);
+                  setFetchMsg('Searching song chords...');
+                  const res = await lookupAndTransposeSongChords(
+                    song.title || '',
+                    song.artist || '',
+                    song.key,
+                    song.lyrics || ''
+                  );
+                  setFetching(false);
+                  if (!res.lyrics?.trim()) {
+                    setFetchMsg('Add lyrics or a song title first.');
+                    return;
+                  }
+                  const formatted = formatLyricsForSlides(res.lyrics, maxLinesPerSlide);
+                  setSong({ ...song, lyrics: formatted });
+                  setFetchMsg(
+                    res.source === 'database'
+                      ? `Loaded & transposed chords to ${song.key.trim().toUpperCase()}!`
+                      : `Generated chords in key of ${song.key.trim().toUpperCase()}!`
+                  );
+                }}
+                disabled={fetching}
+                style={{
+                  padding: '0.5rem 0.85rem', borderRadius: '0.7rem',
+                  border: '1px solid rgba(245,158,11,0.4)', background: 'rgba(245,158,11,0.14)',
+                  color: '#D97706', fontSize: '0.8rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.35rem'
+                }}
+              >
+                Auto-Chords ({song.key?.trim() || 'Key'})
+              </button>
+              </div>
 
             {fetchMsg && (
               <span style={{ fontSize: '0.75rem', color: fetchMsg.startsWith('Loaded') || fetchMsg.startsWith('Lyrics') || fetchMsg.startsWith('Reorganized') ? '#16A34A' : 'var(--muted)' }}>
