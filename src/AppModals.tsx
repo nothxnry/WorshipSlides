@@ -6,6 +6,7 @@ import { getProjectionHistory, clearProjectionHistory, getSongLicenses, setSongL
 import { lookupSongMetadataAndLyrics } from './ccliAutoTag';
 import { CustomSlideEditor } from './CustomSlideEditor';
 import { fetchBibleSlides } from './bibleHelper';
+import { lookupAndTransposeSongChords } from './chordHelper';
 
 export function formatLyricsForSlides(raw: string, maxLines = 4): string {
   if (!raw) return '';
