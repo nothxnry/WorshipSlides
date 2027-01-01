@@ -1,952 +1,13 @@
-import React, { useState, useEffect, useRef } from "react";
-import {
-  ChevronLeft,
-  ChevronRight,
-  X,
-  EyeOff,
-  Square,
-  ExternalLink,
-  Volume2,
-  VolumeX,
-  Play,
-  Pause,
-  Repeat,
-  Film,
-  Music,
-  Layers,
-  Tv,
-} from "lucide-react";
-import { MotionCanvas } from "./MotionCanvas";
-import { MediaBg, parseCustomMedia } from "./mediaHelper";
-import { fetchBibleSlides } from "./bibleHelper";
+import React, { useState, useRef, useEffect } from 'react';
+import { X, Plus, Film, Type, Check, Sparkles, Settings, Monitor, Scissors, Sun, Moon, Search, Upload, BarChart3, Download, Trash2, Tag, Music, BookOpen } from 'lucide-react';
+import { MotionCanvas } from './MotionCanvas';
+import { MediaBg } from './mediaHelper';
+import { getProjectionHistory, clearProjectionHistory, getSongLicenses, setSongLicense } from './historyHelper';
+import { lookupSongMetadataAndLyrics } from './ccliAutoTag';
+import { CustomSlideEditor } from './CustomSlideEditor';
+import { fetchBibleSlides } from './bibleHelper';
 
-export type OutputMode = "fullscreen" | "lower-third" | "chroma-green";
-
-export function Presenter({
-  slides,
-  currentIdx,
-  setCurrentIdx,
-  onClose,
-  defaultBg,
-  presets,
-  customMediaUrl,
-  uploadedMediaKind,
-  customMediaFailed,
-  setCustomMediaFailed,
-  overlayDarkness,
-  slideFont,
-  fontSize,
-  fadeEnabled,
-  showCcliFooter = false,
-  churchCcliLicense = "",
-}: any) {
-  const [fading, setFading] = useState(false);
-  const [visibleIdx, setVisibleIdx] = useState(currentIdx);
-  const [isBlackout, setIsBlackout] = useState(false);
-  const [isCleared, setIsCleared] = useState(false);
-  const [secondsLeft, setSecondsLeft] = useState<number>(300);
-  const [projectorConnected, setProjectorConnected] = useState(false);
-  const [liveBgOverride, setLiveBgOverride] = useState<string>("");
-  const [outputMode, setOutputMode] = useState<OutputMode>("fullscreen");
-
-  const [quickInput, setQuickInput] = useState<string>("");
-  const [quickSlides, setQuickSlides] = useState<any[] | null>(null);
-  const [quickIdx, setQuickIdx] = useState<number>(0);
-  const [quickLoading, setQuickLoading] = useState<boolean>(false);
-
-  const audioRef = useRef<HTMLAudioElement | null>(null);
-  const [audioTrackName, setAudioTrackName] = useState<string>("");
-  const [audioSrc, setAudioSrc] = useState<string>("");
-  const [isAudioPlaying, setIsAudioPlaying] = useState<boolean>(false);
-  const [audioLoop, setAudioLoop] = useState<boolean>(true);
-  const [audioVolume] = useState<number>(1);
-  const [isMuted, setIsMuted] = useState<boolean>(false);
-
-  const popupRef = useRef<Window | null>(null);
-
-  useEffect(() => {
-    if (!fadeEnabled) {
-      setVisibleIdx(currentIdx);
-      return;
-    }
-    setFading(true);
-    const t = setTimeout(() => {
-      setVisibleIdx(currentIdx);
-      setFading(false);
-    }, 150);
-    return () => clearTimeout(t);
-  }, [currentIdx, fadeEnabled]);
-
-  const slide = slides[visibleIdx] || slides[0];
-  const nextSlide = slides[currentIdx + 1] || null;
-  const activeSlideOverride =
-    quickSlides && quickSlides.length > 0 ? quickSlides[quickIdx] : null;
-  const displayedSlide = activeSlideOverride || slide;
-  const displayedNextSlide = activeSlideOverride
-    ? quickSlides![quickIdx + 1] || slide
-    : nextSlide;
-
-  useEffect(() => {
-    const activeSlide = slides[currentIdx];
-    if (activeSlide?.audioUrl && audioSrc !== activeSlide.audioUrl) {
-      setAudioSrc(activeSlide.audioUrl);
-      setAudioTrackName(activeSlide.audioName || "Slide Audio Track");
-      setAudioLoop(activeSlide.audioLoop !== false);
-      setTimeout(() => {
-        if (audioRef.current) {
-          audioRef.current.volume = isMuted ? 0 : audioVolume;
-          audioRef.current
-            .play()
-            .then(() => setIsAudioPlaying(true))
-            .catch(() => {});
-        }
-      }, 50);
-    }
-  }, [currentIdx, slides]);
-
-  useEffect(() => {
-    if (!displayedSlide?.isCountdown) return;
-    setSecondsLeft(displayedSlide.durationSeconds || 300);
-    const timer = setInterval(() => {
-      setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [displayedSlide?.isCountdown, displayedSlide?.durationSeconds, visibleIdx]);
-
-  function resolveSlideBg(targetSlide: any) {
-    if (liveBgOverride) {
-      const found = presets.find((p: any) => p.id === liveBgOverride);
-      if (found) return { mode: "preset", preset: found };
-    }
-    if (
-      targetSlide?.bgId === "pptx-original" &&
-      (targetSlide.originalBgUrl || targetSlide.originalBgColor)
-    ) {
-      return {
-        mode: "pptx",
-        url: targetSlide.originalBgUrl,
-        color: targetSlide.originalBgColor || "#0F172A",
-      };
-    }
-    if (targetSlide?.bgId && targetSlide.bgId !== "pptx-original") {
-      const found = presets.find((p: any) => p.id === targetSlide.bgId);
-      if (found) return { mode: "preset", preset: found };
-    }
-    const trimmed = (customMediaUrl || "").trim();
-    if (trimmed.length > 0 && !customMediaFailed) {
-      return { mode: "custom", url: trimmed };
-    }
-    return { mode: "preset", preset: defaultBg };
-  }
-
-  const activeBgInfo = resolveSlideBg(displayedSlide);
-  const isBroadcastMode = outputMode !== "fullscreen";
-  const hasMedia =
-    !isBroadcastMode &&
-    (activeBgInfo.mode === "custom" ||
-      (activeBgInfo.mode === "pptx" && Boolean(activeBgInfo.url)) ||
-      (activeBgInfo.mode === "preset" && activeBgInfo.preset.type === "video"));
-
-  const mins = ("0" + Math.floor(secondsLeft / 60)).slice(-2);
-  const secs = ("0" + (secondsLeft % 60)).slice(-2);
-
-  function extractPlainLowerThirdText(targetSlide: any): {
-    main: string;
-    sub: string;
-  } {
-    if (!targetSlide) return { main: "", sub: "" };
-    if (Array.isArray(targetSlide.elements) && targetSlide.elements.length > 0) {
-      return {
-        main: targetSlide.elements[0]?.text || "",
-        sub: targetSlide.elements[1]?.text || "",
-      };
-    }
-    if (targetSlide.isCountdown) {
-      return {
-        main: `${targetSlide.heading || "Service Begins In"}  •  ${mins}:${secs}`,
-        sub: "",
-      };
-    }
-    if (targetSlide.isTitleSlide) {
-      return {
-        main: targetSlide.title || "",
-        sub: targetSlide.subtitle || "",
-      };
-    }
-    if (targetSlide.isCustomSlide) {
-      return {
-        main: targetSlide.text || targetSlide.heading || "",
-        sub: targetSlide.text && targetSlide.heading ? targetSlide.heading : "",
-      };
-    }
-    return {
-      main: targetSlide.text || "",
-      sub: targetSlide.title || "",
-    };
-  }
-
-  function renderSlideInnerHtml(
-    targetSlide: any,
-    shadow: string,
-    mode: OutputMode
-  ) {
-    if (!targetSlide) return "";
-
-    if (mode === "lower-third" || mode === "chroma-green") {
-      const { main, sub } = extractPlainLowerThirdText(targetSlide);
-      const escMain = main
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;");
-      const escSub = sub
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;");
-      if (!escMain && !escSub) return "";
-
-      return `
-        <div style="
-          position:fixed;
-          left:4vw;
-          right:4vw;
-          bottom:4.5vh;
-          padding:1.25rem 2rem;
-          border-radius:1rem;
-          background:rgba(9, 13, 22, 0.88);
-          border:1px solid rgba(255, 255, 255, 0.16);
-          box-shadow:0 12px 36px rgba(0, 0, 0, 0.55);
-          text-align:center;
-          color:#FFFFFF;
-        ">
-          <div style="font-size:clamp(1.35rem, 2.6vw, 2.3rem);font-weight:700;line-height:1.35;white-space:pre-line;">${escMain}</div>
-          ${
-            escSub
-              ? `<div style="margin-top:0.35rem;font-size:clamp(0.85rem, 1.35vw, 1.15rem);font-weight:600;color:#93C5FD;letter-spacing:0.03em;text-transform:uppercase;">${escSub}</div>`
-              : ""
-          }
-        </div>
-      `;
-    }
-
-    const ccliParts: string[] = [];
-    if (
-      showCcliFooter &&
-      !targetSlide.isCustomSlide &&
-      !targetSlide.isCountdown
-    ) {
-      if (targetSlide.title) ccliParts.push(targetSlide.title);
-      if (targetSlide.copyright) ccliParts.push(targetSlide.copyright);
-      if (targetSlide.ccliNumber)
-        ccliParts.push(`CCLI Song #${targetSlide.ccliNumber}`);
-      if (churchCcliLicense.trim())
-        ccliParts.push(`CCLI License #${churchCcliLicense.trim()}`);
-    }
-    const escFooter = ccliParts
-      .join("  •  ")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;");
-    const ccliFooterHtml = escFooter
-      ? `<div style="position:fixed;left:2.5rem;right:2.5rem;bottom:1.25rem;text-align:center;font-size:clamp(0.72rem, 1.05vw, 0.92rem);font-weight:500;opacity:0.72;letter-spacing:0.02em;text-shadow:${shadow};pointer-events:none;">${escFooter}</div>`
-      : "";
-
-    if (Array.isArray(targetSlide.elements) && targetSlide.elements.length > 0) {
-      return targetSlide.elements
-        .map((el: any) => {
-          const esc = (el.text || "")
-            .replace(/&/g, "&amp;")
-            .replace(/</g, "&lt;")
-            .replace(/>/g, "&gt;");
-          const ff = el.fontFamily || slideFont?.family || "'Jost', sans-serif";
-          return `<div style="
-            position:absolute;
-            left:${el.x}%;
-            top:${el.y}%;
-            width:${el.width}%;
-            transform:translate(-50%,-50%);
-            font-family:${ff};
-            font-size:${el.fontSize || 3.2}vw;
-            font-weight:${el.bold ? "700" : "500"};
-            color:${el.color || "#FFFFFF"};
-            text-align:${el.align || "center"};
-            background:${el.bgBox || "transparent"};
-            padding:${el.bgBox ? "0.35em 0.7em" : "0"};
-            border-radius:0.4em;
-            white-space:pre-line;
-            line-height:1.35;
-            text-shadow:${shadow};
-          ">${esc}</div>`;
-        })
-        .join("");
-    }
-
-    if (targetSlide.isCountdown) {
-      return `
-        <div style="font-size:clamp(1.5rem,3vw,2.5rem);font-weight:600;opacity:0.85;margin-bottom:0.5rem;text-shadow:${shadow}">${
-        targetSlide.heading || "Service Begins In"
-      }</div>
-        <div style="font-size:clamp(4.5rem,12vw,9rem);font-weight:700;letter-spacing:0.04em;line-height:1;text-shadow:${shadow}">${mins}:${secs}</div>
-      `;
-    }
-    if (targetSlide.isTitleSlide) {
-      return `
-        <h1 style="font-size:clamp(2.75rem,6.5vw,5rem);font-weight:700;margin:0;text-shadow:${shadow}">${
-        targetSlide.title || ""
-      }</h1>
-        ${
-          targetSlide.subtitle
-            ? `<p style="margin-top:0.75rem;font-size:1.65rem;opacity:0.85">${targetSlide.subtitle}</p>`
-            : ""
-        }
-        ${ccliFooterHtml}
-      `;
-    }
-    if (targetSlide.isCustomSlide) {
-      return `
-        ${
-          targetSlide.heading
-            ? `<h2 style="font-size:clamp(2.25rem,5vw,4rem);font-weight:700;margin:0 0 1rem;text-shadow:${shadow}">${targetSlide.heading}</h2>`
-            : ""
-        }
-        ${
-          targetSlide.text
-            ? `<p style="font-size:clamp(1.4rem,3.2vw,2.5rem);line-height:1.45;white-space:pre-line;margin:0;opacity:0.92;text-shadow:${shadow}">${targetSlide.text}</p>`
-            : ""
-        }
-      `;
-    }
-    const sz =
-      fontSize === "large"
-        ? "clamp(2rem,4.5vw,3.85rem)"
-        : "clamp(1.5rem,3.2vw,2.75rem)";
-    return `<p style="font-size:${sz};font-weight:600;line-height:1.42;white-space:pre-line;max-width:68rem;margin:0;text-shadow:${shadow}">${
-      targetSlide.text || ""
-    }</p>${ccliFooterHtml}`;
-  }
-  function syncToPopup(targetWin: Window | null) {
-    if (!targetWin || targetWin.closed) {
-      setProjectorConnected(false);
-      return;
-    }
-
-    const doc = targetWin.document;
-    const root = doc.getElementById("ws-proj-root");
-    if (!root) return;
-
-    const liveSlide = activeSlideOverride || slides[currentIdx] || slides[0];
-    const bgInfo = resolveSlideBg(liveSlide);
-    const isBroadcast = outputMode !== "fullscreen";
-
-    const parsedMedia = isBroadcast
-      ? { kind: "none" as const, src: "" }
-      : bgInfo.mode === "custom"
-      ? parseCustomMedia(bgInfo.url, uploadedMediaKind)
-      : bgInfo.mode === "pptx" && bgInfo.url
-      ? { kind: "image" as const, src: bgInfo.url }
-      : { kind: "none" as const, src: "" };
-
-    const liveHasMedia =
-      !isBroadcast &&
-      (parsedMedia.kind !== "none" ||
-        (bgInfo.mode === "preset" && bgInfo.preset.type === "video"));
-
-    const textColor =
-      !isBroadcast && bgInfo.mode === "preset" && bgInfo.preset.isLight && !liveHasMedia
-        ? "#0F172A"
-        : "#FFFFFF";
-    const shadow = liveHasMedia ? "0 4px 24px rgba(0,0,0,0.65)" : "none";
-
-    const posCss =
-      liveSlide.position === "top"
-        ? "justify-content:flex-start;align-items:center;text-align:center;padding-top:5rem;"
-        : liveSlide.position === "bottom-left"
-        ? "justify-content:flex-end;align-items:flex-start;text-align:left;padding-bottom:4rem;padding-left:4rem;"
-        : liveSlide.position === "bottom-right"
-        ? "justify-content:flex-end;align-items:flex-end;text-align:right;padding-bottom:4rem;padding-right:4rem;"
-        : "justify-content:center;align-items:center;text-align:center;";
-
-    const contentHtml =
-      isBlackout || isCleared ? "" : renderSlideInnerHtml(liveSlide, shadow, outputMode);
-
-    let mediaHtml = "";
-    if (!isBlackout && !isBroadcast && parsedMedia.kind !== "none") {
-      const dimLayer =
-        bgInfo.mode === "pptx"
-          ? ""
-          : `<div style="position:fixed;inset:0;background:#000;opacity:${
-              overlayDarkness / 100
-            };z-index:1"></div>`;
-      if (parsedMedia.kind === "youtube" || parsedMedia.kind === "vimeo") {
-        mediaHtml = `<iframe src="${parsedMedia.src}" allow="autoplay; fullscreen" style="position:fixed;top:50%;left:50%;width:177.78vh;height:100vh;min-width:100%;min-height:56.25vw;transform:translate(-50%,-50%);border:none;pointer-events:none;z-index:0"></iframe>${dimLayer}`;
-      } else if (parsedMedia.kind === "video") {
-        mediaHtml = `<video src="${parsedMedia.src}" autoplay loop muted playsinline style="position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0"></video>${dimLayer}`;
-      } else {
-        mediaHtml = `<img src="${parsedMedia.src}" style="position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:0" />${dimLayer}`;
-      }
-    }
-
-    root.className =
-      !isBlackout && !isBroadcast && bgInfo.mode === "preset" && !liveHasMedia
-        ? bgInfo.preset.className || ""
-        : "";
-    root.style.backgroundColor = isBlackout
-      ? "#000000"
-      : outputMode === "chroma-green"
-      ? "#00FF00"
-      : outputMode === "lower-third"
-      ? "#090D16"
-      : bgInfo.mode === "pptx"
-      ? bgInfo.color || "#0F172A"
-      : "#020617";
-    root.style.color = textColor;
-
-    (targetWin as any).__wsMotionMode =
-      !isBlackout &&
-      !isBroadcast &&
-      bgInfo.mode === "preset" &&
-      bgInfo.preset.type === "video"
-        ? bgInfo.preset.id
-        : "none";
-
-    const textLayer = doc.getElementById("ws-proj-text");
-    const mediaLayer = doc.getElementById("ws-proj-media");
-    const mediaKey = `${parsedMedia.src}-${isBlackout}-${bgInfo.mode}-${outputMode}`;
-    if (mediaLayer && mediaLayer.getAttribute("data-src") !== mediaKey) {
-      mediaLayer.setAttribute("data-src", mediaKey);
-      mediaLayer.innerHTML = mediaHtml;
-    }
-    if (textLayer) {
-      textLayer.className = slideFont.className || "";
-      textLayer.style.cssText = `position:relative;z-index:10;display:flex;flex-direction:column;width:100%;height:100%;box-sizing:border-box;padding:3rem;${posCss}`;
-      textLayer.innerHTML = contentHtml;
-    }
-  }
-
-  useEffect(() => {
-    syncToPopup(popupRef.current);
-  });
-
-  const currentSongTitle = slides[currentIdx]?.title || "";
-  const activeSongSections: Array<{ label: string; color: string; slideIdx: number; keyNum: number }> = [];
-  if (currentSongTitle && !slides[currentIdx]?.isCustomSlide) {
-    slides.forEach((s: any, idx: number) => {
-      if (s.title === currentSongTitle) {
-        const label = s.sectionLabel || (s.isTitleSlide ? "Title" : `Slide ${idx + 1}`);
-        const prev = activeSongSections[activeSongSections.length - 1];
-        if (!prev || prev.label !== label) {
-          activeSongSections.push({
-            label,
-            color: s.sectionColor || (s.isTitleSlide ? "#3B82F6" : "#10B981"),
-            slideIdx: idx,
-            keyNum: activeSongSections.length + 1,
-          });
-        }
-      }
-    });
-  }
-
-  useEffect(() => {
-    const handleKey = (e: KeyboardEvent) => {
-      if (document.activeElement?.tagName === "INPUT") return;
-      if (/^[1-9]$/.test(e.key) && activeSongSections.length > 0) {
-        const pillIdx = Number(e.key) - 1;
-        if (activeSongSections[pillIdx]) {
-          e.preventDefault();
-          setCurrentIdx(activeSongSections[pillIdx].slideIdx);
-          return;
-        }
-      }
-      if (e.key === "ArrowRight" || e.key === " ") {
-        e.preventDefault();
-        setCurrentIdx((i: number) => Math.min(i + 1, slides.length - 1));
-      } else if (e.key === "ArrowLeft") {
-        setCurrentIdx((i: number) => Math.max(i - 1, 0));
-      } else if (e.key.toLowerCase() === "b") {
-        setIsBlackout((b) => !b);
-      } else if (e.key.toLowerCase() === "c") {
-        setIsCleared((c) => !c);
-      } else if (e.key.toLowerCase() === "l") {
-        setOutputMode((m) => (m === "lower-third" ? "fullscreen" : "lower-third"));
-      } else if (e.key === "Escape") {
-        onClose();
-      }
-    };
-    window.addEventListener("keydown", handleKey);
-    return () => window.removeEventListener("keydown", handleKey);
-  }, [slides.length, setCurrentIdx, onClose, activeSongSections]);
-
-  async function handleQuickProject(e: React.FormEvent) {
-    e.preventDefault();
-    const q = quickInput.trim();
-    if (!q) return;
-    const looksLikeBible = /^[1-3]?\s*[a-zA-Z\s]+\s+\d+(?::\d+(?:-\d+)?)?$/.test(q);
-    if (looksLikeBible) {
-      setQuickLoading(true);
-      try {
-        const { slides: bSlides } = await fetchBibleSlides(q, "web", 380);
-        setQuickSlides(bSlides);
-        setQuickIdx(0);
-        setIsBlackout(false);
-        setIsCleared(false);
-      } catch {
-        setQuickSlides([{ type: "custom", heading: "", text: q, isCustomSlide: true }]);
-        setQuickIdx(0);
-      } finally {
-        setQuickLoading(false);
-      }
-    } else {
-      setQuickSlides([{ type: "custom", heading: "", text: q, isCustomSlide: true }]);
-      setQuickIdx(0);
-      setIsBlackout(false);
-      setIsCleared(false);
-    }
-  }
-
-  function openProjectorWindow() {
-    const win = window.open("", "WorshipSlidesProjector", "width=1280,height=720");
-    if (!win) {
-      alert("Pop-up blocked! Please allow pop-ups, then click 2nd Screen again.");
-      return;
-    }
-
-    const stylesHtml = Array.from(document.querySelectorAll('style, link[rel="stylesheet"]'))
-      .map((el) => el.outerHTML)
-      .join("\n");
-
-    win.document.open();
-    win.document.write(`<!DOCTYPE html>
-<html>
-<head>
-  <title>WorshipSlides Projector</title>
-  ${stylesHtml}
-</head>
-<body style="margin:0;padding:0;overflow:hidden;background:#020617;">
-  <div id="ws-proj-root" style="position:fixed;inset:0;">
-    <canvas id="ws-proj-canvas" style="position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0;"></canvas>
-    <div id="ws-proj-media"></div>
-    <div id="ws-proj-text"></div>
-  </div>
-  <script>
-    (function() {
-      var c = document.getElementById('ws-proj-canvas');
-      var ctx = c.getContext('2d');
-      var w = c.width = window.innerWidth;
-      var h = c.height = window.innerHeight;
-      window.addEventListener('resize', function() { w = c.width = window.innerWidth; h = c.height = window.innerHeight; });
-      var rainStreaks = Array.from({length: 130}, function() {
-        return {x: Math.random()*w, y: Math.random()*h, len: 45+Math.random()*75, speed: 9+Math.random()*9, alpha: 0.16+Math.random()*0.28, width: 0.8+Math.random()*0.8};
-      });
-      var glassRivulets = Array.from({length: 45}, function() {
-        return {x: Math.random()*w, y: Math.random()*h, tail: 80+Math.random()*140, speed: 0.8+Math.random()*1.6, r: 1.1+Math.random()*1.1};
-      });
-      var clouds = Array.from({length: 8}, function(_, i) {
-        return {x: (i/8)*w, y: h*(0.15+Math.random()*0.65), r: 160+Math.random()*180, s: 0.25+Math.random()*0.35};
-      });
-      var stars = Array.from({length: 140}, function() {
-        return {x: Math.random()*w, y: Math.random()*h, r: 1+Math.random()*2, s: 0.2+Math.random()*0.3, p: Math.random()*6.28};
-      });
-      var bokehOrbs = Array.from({length: 28}, function() {
-        return {x: Math.random()*w, y: Math.random()*h, r: 35+Math.random()*75, vx: (Math.random()-0.5)*0.35, vy: -0.15-Math.random()*0.35, p: Math.random()*6.28, hue: Math.random()>0.4 ? '245, 158, 11' : '251, 191, 36'};
-      });
-      var embers = Array.from({length: 75}, function() {
-        return {x: Math.random()*w, y: Math.random()*h, r: 1.2+Math.random()*2.6, vy: 0.6+Math.random()*1.4, sway: Math.random()*6.28, alpha: 0.35+Math.random()*0.55};
-      });
-      var dustMotes = Array.from({length: 90}, function() {
-        return {x: Math.random()*w, y: Math.random()*h, r: 1+Math.random()*2.2, vx: (Math.random()-0.5)*0.28, vy: (Math.random()-0.5)*0.28, p: Math.random()*6.28};
-      });
-      var tick = 0;
-      function loop() {
-        tick += 0.015;
-        var mode = window.__wsMotionMode || 'none';
-        if (mode === 'none') {
-          c.style.display = 'none';
-        } else {
-          c.style.display = 'block';
-          if (mode === 'rain') {
-            var g = ctx.createLinearGradient(0,0,w,h);
-            g.addColorStop(0,'#1E3A5F'); g.addColorStop(0.5,'#2E5278'); g.addColorStop(1,'#14263D');
-            ctx.fillStyle = g; ctx.fillRect(0,0,w,h);
-            rainStreaks.forEach(function(st){
-              var tailX = st.x + st.len * 0.08;
-              var tailY = st.y - st.len;
-              var grad = ctx.createLinearGradient(tailX, tailY, st.x, st.y);
-              grad.addColorStop(0, 'rgba(224,242,254,0)');
-              grad.addColorStop(1, 'rgba(224,242,254,' + st.alpha + ')');
-              ctx.beginPath(); ctx.moveTo(tailX, tailY); ctx.lineTo(st.x, st.y);
-              ctx.strokeStyle = grad; ctx.lineWidth = st.width; ctx.stroke();
-              st.y += st.speed; st.x -= st.speed * 0.08;
-              if (st.y - st.len > h) { st.y = -10; st.x = Math.random() * (w + 100); }
-            });
-            glassRivulets.forEach(function(rv){
-              var topY = rv.y - rv.tail;
-              var trailGrad = ctx.createLinearGradient(rv.x, topY, rv.x, rv.y);
-              trailGrad.addColorStop(0, 'rgba(186,230,253,0)');
-              trailGrad.addColorStop(1, 'rgba(186,230,253,0.26)');
-              ctx.beginPath(); ctx.moveTo(rv.x, topY); ctx.lineTo(rv.x, rv.y);
-              ctx.strokeStyle = trailGrad; ctx.lineWidth = rv.r * 1.1; ctx.stroke();
-              ctx.beginPath(); ctx.ellipse(rv.x, rv.y, rv.r * 0.85, rv.r * 1.25, 0, 0, 6.28);
-              ctx.fillStyle = 'rgba(224,242,254,0.42)'; ctx.fill();
-              rv.y += rv.speed;
-              if (topY > h) { rv.y = -10; rv.x = Math.random()*w; }
-            });
-          } else if (mode === 'stars') {
-            var sg = ctx.createRadialGradient(w*0.5,h*0.2,10,w*0.5,h*0.5,w);
-            sg.addColorStop(0,'#0F172A'); sg.addColorStop(1,'#020617');
-            ctx.fillStyle = sg; ctx.fillRect(0,0,w,h);
-            stars.forEach(function(s){
-              var tw = 0.35+0.65*Math.abs(Math.sin(tick+s.p));
-              ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,6.28);
-              ctx.fillStyle='rgba(248,250,252,'+tw+')'; ctx.fill();
-              s.y -= s.s*0.4; if(s.y<0) s.y=h;
-            });
-          } else if (mode === 'clouds') {
-            var cg = ctx.createLinearGradient(0,0,w,h);
-            cg.addColorStop(0,'#0F172A'); cg.addColorStop(0.5,'#1E3A8A'); cg.addColorStop(1,'#172554');
-            ctx.fillStyle = cg; ctx.fillRect(0,0,w,h);
-            clouds.forEach(function(cl){
-              var rg = ctx.createRadialGradient(cl.x,cl.y,10,cl.x,cl.y,cl.r);
-              rg.addColorStop(0,'rgba(147,197,253,0.16)');
-              rg.addColorStop(1,'rgba(147,197,253,0)');
-              ctx.fillStyle = rg;
-              ctx.beginPath(); ctx.arc(cl.x,cl.y,cl.r,0,6.28); ctx.fill();
-              cl.x += cl.s;
-              if (cl.x - cl.r > w) cl.x = -cl.r;
-            });
-          } else if (mode === 'bokeh') {
-            var bg = ctx.createLinearGradient(0,0,w,h);
-            bg.addColorStop(0,'#1C1008'); bg.addColorStop(0.5,'#2E1A0B'); bg.addColorStop(1,'#0F0905');
-            ctx.fillStyle = bg; ctx.fillRect(0,0,w,h);
-            bokehOrbs.forEach(function(orb){
-              var pulse = 0.08 + 0.12 * Math.abs(Math.sin(tick * 0.8 + orb.p));
-              var rg = ctx.createRadialGradient(orb.x, orb.y, 4, orb.x, orb.y, orb.r);
-              rg.addColorStop(0, 'rgba(' + orb.hue + ', ' + (pulse * 1.4) + ')');
-              rg.addColorStop(0.7, 'rgba(' + orb.hue + ', ' + pulse + ')');
-              rg.addColorStop(1, 'rgba(' + orb.hue + ', 0)');
-              ctx.fillStyle = rg;
-              ctx.beginPath(); ctx.arc(orb.x, orb.y, orb.r, 0, 6.28); ctx.fill();
-              orb.x += orb.vx; orb.y += orb.vy;
-              if (orb.y + orb.r < 0) { orb.y = h + orb.r; orb.x = Math.random() * w; }
-              if (orb.x < -orb.r) orb.x = w + orb.r;
-              if (orb.x > w + orb.r) orb.x = -orb.r;
-            });
-          } else if (mode === 'aurora') {
-            var ag = ctx.createLinearGradient(0,0,0,h);
-            ag.addColorStop(0,'#020617'); ag.addColorStop(0.5,'#06202A'); ag.addColorStop(1,'#09111E');
-            ctx.fillStyle = ag; ctx.fillRect(0,0,w,h);
-            var ribbons = [
-              { color: '16, 185, 129', yBase: 0.35, amp: 55, speed: 0.8 },
-              { color: '56, 189, 248', yBase: 0.45, amp: 45, speed: 1.1 },
-              { color: '139, 92, 246', yBase: 0.3, amp: 65, speed: 0.6 }
-            ];
-            ribbons.forEach(function(rb, idx){
-              ctx.beginPath(); ctx.moveTo(0, h);
-              for (var x = 0; x <= w; x += 20) {
-                var y = h * rb.yBase + Math.sin(x * 0.003 + tick * rb.speed + idx) * rb.amp + Math.cos(x * 0.007 - tick * 0.5) * 20;
-                ctx.lineTo(x, y);
-              }
-              ctx.lineTo(w, h);
-              var grad = ctx.createLinearGradient(0, h * 0.15, 0, h * 0.85);
-              grad.addColorStop(0, 'rgba(' + rb.color + ', 0)');
-              grad.addColorStop(0.4, 'rgba(' + rb.color + ', 0.18)');
-              grad.addColorStop(1, 'rgba(' + rb.color + ', 0)');
-              ctx.fillStyle = grad; ctx.fill();
-            });
-          } else if (mode === 'embers') {
-            var eg = ctx.createLinearGradient(0,0,0,h);
-            eg.addColorStop(0,'#09090B'); eg.addColorStop(0.6,'#1F110A'); eg.addColorStop(1,'#3B1708');
-            ctx.fillStyle = eg; ctx.fillRect(0,0,w,h);
-            embers.forEach(function(em){
-              em.sway += 0.03; em.y -= em.vy; em.x += Math.sin(em.sway) * 0.6;
-              if (em.y < -10) { em.y = h + 10; em.x = Math.random() * w; }
-              var glow = ctx.createRadialGradient(em.x, em.y, 0, em.x, em.y, em.r * 3.5);
-              glow.addColorStop(0, 'rgba(251, 146, 60, ' + em.alpha + ')');
-              glow.addColorStop(1, 'rgba(234, 88, 12, 0)');
-              ctx.fillStyle = glow;
-              ctx.beginPath(); ctx.arc(em.x, em.y, em.r * 3.5, 0, 6.28); ctx.fill();
-            });
-          } else if (mode === 'dust') {
-            var dg = ctx.createRadialGradient(w*0.5,h*0.3,20,w*0.5,h*0.5,w);
-            dg.addColorStop(0,'#1E293B'); dg.addColorStop(1,'#090D16');
-            ctx.fillStyle = dg; ctx.fillRect(0,0,w,h);
-            dustMotes.forEach(function(dm){
-              var alpha = 0.2 + 0.45 * Math.abs(Math.sin(tick + dm.p));
-              ctx.beginPath(); ctx.arc(dm.x, dm.y, dm.r, 0, 6.28);
-              ctx.fillStyle = 'rgba(253, 224, 71, ' + alpha + ')'; ctx.fill();
-              dm.x += dm.vx; dm.y += dm.vy;
-              if (dm.x < 0) dm.x = w; if (dm.x > w) dm.x = 0;
-              if (dm.y < 0) dm.y = h; if (dm.y > h) dm.y = 0;
-            });
-          } else {
-            var wg = ctx.createLinearGradient(0,0,0,h);
-            wg.addColorStop(0,'#082F49'); wg.addColorStop(1,'#020617');
-            ctx.fillStyle = wg; ctx.fillRect(0,0,w,h);
-            for(var k=0;k<4;k++){
-              ctx.beginPath(); ctx.moveTo(0,h);
-              for(var x=0;x<=w;x+=25){ ctx.lineTo(x, h*(0.55+k*0.1)+Math.sin(x*0.004+tick+k)*24); }
-              ctx.lineTo(w,h); ctx.fillStyle='rgba(56,189,248,'+(0.06+k*0.03)+')'; ctx.fill();
-            }
-          }
-        }
-        requestAnimationFrame(loop);
-      }
-      loop();
-    })();
-  </script>
-</body>
-</html>`);
-    win.document.close();
-    popupRef.current = win;
-    setProjectorConnected(true);
-    setTimeout(() => syncToPopup(win), 60);
-  }
-
-  function handleFadeOutAudio() {
-    const el = audioRef.current;
-    if (!el || !isAudioPlaying) return;
-    const step = el.volume / 15;
-    const fadeTimer = setInterval(() => {
-      if (el.volume > step) {
-        el.volume = Math.max(0, el.volume - step);
-      } else {
-        el.pause();
-        el.volume = isMuted ? 0 : audioVolume;
-        setIsAudioPlaying(false);
-        clearInterval(fadeTimer);
-      }
-    }, 120);
-  }
-
-  const sections: Array<{ title: string; startIdx: number; count: number }> = [];
-  slides.forEach((s: any, idx: number) => {
-    const groupName = s.title || (s.isCustomSlide ? s.heading || "Custom Slide" : "Slide");
-    const last = sections[sections.length - 1];
-    if (!last || last.title !== groupName) sections.push({ title: groupName, startIdx: idx, count: 1 });
-    else last.count += 1;
-  });
-
-  const videoPresets = presets.filter((p: any) => p.type === "video");
-  const lowerThirdPreview = extractPlainLowerThirdText(displayedSlide);
-  const ccliMiniText = [
-    displayedSlide.title,
-    displayedSlide.copyright,
-    displayedSlide.ccliNumber ? `CCLI #${displayedSlide.ccliNumber}` : "",
-    churchCcliLicense.trim() ? `Lic #${churchCcliLicense.trim()}` : "",
-  ]
-    .filter(Boolean)
-    .join(" • ");
-
-  return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 50, display: "flex", flexDirection: "column", backgroundColor: "#060911", color: "#F8FAFC", userSelect: "none" }}>
-      <audio ref={audioRef} src={audioSrc || undefined} loop={audioLoop} onEnded={() => setIsAudioPlaying(false)} />
-
-      {/* TOP MASTER TOOLBAR */}
-      <header style={{ height: "56px", padding: "0 1.15rem", borderBottom: "1px solid rgba(255,255,255,0.1)", background: "rgba(15, 23, 42, 0.72)", backdropFilter: "blur(24px) saturate(180%)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.75rem", flexShrink: 0 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "0.65rem" }}>
-          <span className="font-display" style={{ fontWeight: 700, fontSize: "1rem", color: "#fff" }}>Live Control Deck</span>
-          <span style={{ fontSize: "0.74rem", fontWeight: 600, padding: "0.2rem 0.6rem", borderRadius: "999px", background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.1)", color: "#CBD5E1" }}>
-            {currentIdx + 1} / {slides.length}
-          </span>
-        </div>
-
-        <form onSubmit={handleQuickProject} style={{ display: "flex", alignItems: "center", gap: "0.35rem", flex: "1 1 220px", maxWidth: "360px" }}>
-          <input
-            type="text"
-            placeholder="Instant Bible (e.g. Psalm 23) or text..."
-            value={quickInput}
-            onChange={(e) => setQuickInput(e.target.value)}
-            style={{ padding: "0.35rem 0.7rem", fontSize: "0.78rem", borderRadius: "0.55rem", background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.14)", color: "#FFFFFF" }}
-          />
-          <button type="submit" disabled={quickLoading} style={{ padding: "0.36rem 0.65rem", borderRadius: "0.55rem", fontSize: "0.75rem", fontWeight: 700, background: "#2563EB", color: "#FFFFFF" }}>
-            {quickLoading ? "..." : "Flash"}
-          </button>
-          {quickSlides && (
-            <div style={{ display: "flex", alignItems: "center", gap: "0.25rem" }}>
-              {quickSlides.length > 1 && (
-                <>
-                  <button type="button" onClick={() => setQuickIdx((i) => Math.max(0, i - 1))} disabled={quickIdx === 0} style={{ padding: "0.28rem", borderRadius: "0.4rem", background: "rgba(255,255,255,0.1)", color: "#fff", opacity: quickIdx === 0 ? 0.35 : 1 }}><ChevronLeft size={13} /></button>
-                  <button type="button" onClick={() => setQuickIdx((i) => Math.min(quickSlides.length - 1, i + 1))} disabled={quickIdx === quickSlides.length - 1} style={{ padding: "0.28rem", borderRadius: "0.4rem", background: "rgba(255,255,255,0.1)", color: "#fff", opacity: quickIdx === quickSlides.length - 1 ? 0.35 : 1 }}><ChevronRight size={13} /></button>
-                </>
-              )}
-              <button type="button" onClick={() => { setQuickSlides(null); setQuickInput(""); }} style={{ padding: "0.34rem 0.6rem", borderRadius: "0.55rem", fontSize: "0.74rem", fontWeight: 700, background: "#F59E0B", color: "#09090B", whiteSpace: "nowrap" }}>
-                Resume
-              </button>
-            </div>
-          )}
-        </form>
-
-        <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
-          <div style={{ display: "flex", padding: "0.2rem", borderRadius: "0.6rem", background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.1)", gap: "0.2rem" }}>
-            <button onClick={() => setOutputMode("fullscreen")} style={{ padding: "0.26rem 0.55rem", borderRadius: "0.45rem", fontSize: "0.73rem", fontWeight: 600, background: outputMode === "fullscreen" ? "#2563EB" : "transparent", color: outputMode === "fullscreen" ? "#fff" : "#94A3B8" }}>Full</button>
-            <button onClick={() => setOutputMode("lower-third")} style={{ padding: "0.26rem 0.55rem", borderRadius: "0.45rem", fontSize: "0.73rem", fontWeight: 600, background: outputMode === "lower-third" ? "#8B5CF6" : "transparent", color: outputMode === "lower-third" ? "#fff" : "#94A3B8", display: "flex", alignItems: "center", gap: "0.25rem" }}><Tv size={12} /> Lower-Third</button>
-            <button onClick={() => setOutputMode("chroma-green")} style={{ padding: "0.26rem 0.55rem", borderRadius: "0.45rem", fontSize: "0.73rem", fontWeight: 700, background: outputMode === "chroma-green" ? "#16A34A" : "transparent", color: outputMode === "chroma-green" ? "#fff" : "#4ADE80" }}>OBS Chroma</button>
-          </div>
-
-          <button onClick={() => setIsCleared((c) => !c)} style={{ padding: "0.4rem 0.7rem", borderRadius: "0.6rem", fontSize: "0.76rem", fontWeight: 600, background: isCleared ? "#F59E0B" : "rgba(255,255,255,0.08)", color: isCleared ? "#09090B" : "#F8FAFC", display: "flex", alignItems: "center", gap: "0.3rem" }}><EyeOff size={13} /> Clear</button>
-          <button onClick={() => setIsBlackout((b) => !b)} style={{ padding: "0.4rem 0.7rem", borderRadius: "0.6rem", fontSize: "0.76rem", fontWeight: 600, background: isBlackout ? "#EF4444" : "rgba(255,255,255,0.08)", color: "#fff", display: "flex", alignItems: "center", gap: "0.3rem" }}><Square size={12} fill="currentColor" /> Blackout</button>
-          <button onClick={openProjectorWindow} style={{ padding: "0.4rem 0.85rem", borderRadius: "0.6rem", fontSize: "0.76rem", fontWeight: 700, background: projectorConnected ? "#16A34A" : "#2563EB", color: "#fff", display: "flex", alignItems: "center", gap: "0.3rem" }}>
-            <ExternalLink size={13} /> {projectorConnected ? "Projector Live" : "2nd Screen"}
-          </button>
-          <button onClick={onClose} style={{ padding: "0.4rem 0.65rem", borderRadius: "0.6rem", background: "rgba(239,68,68,0.16)", color: "#FCA5A5", fontSize: "0.76rem", fontWeight: 600, display: "flex", alignItems: "center", gap: "0.25rem" }}><X size={14} /> Exit</button>
-        </div>
-      </header>
-
-      {/* 3-COLUMN WORKSPACE */}
-      <div style={{ flex: 1, display: "grid", gridTemplateColumns: "225px 1fr 345px", minHeight: 0, overflow: "hidden" }}>
-        <aside style={{ borderRight: "1px solid rgba(255,255,255,0.09)", background: "rgba(11, 17, 32, 0.75)", overflowY: "auto", padding: "0.85rem", display: "flex", flexDirection: "column", gap: "0.4rem" }}>
-          <div style={{ fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.06em", color: "#64748B", padding: "0.2rem 0.4rem" }}>Service Order ({sections.length})</div>
-          {sections.map((sec, i) => {
-            const activeSec = currentIdx >= sec.startIdx && currentIdx < sec.startIdx + sec.count;
-            return (
-              <button key={i} onClick={() => setCurrentIdx(sec.startIdx)} style={{ padding: "0.6rem 0.75rem", borderRadius: "0.65rem", textAlign: "left", background: activeSec ? "rgba(37,99,235,0.24)" : "rgba(255,255,255,0.03)", border: activeSec ? "1px solid rgba(96,165,250,0.48)" : "1px solid rgba(255,255,255,0.05)", color: activeSec ? "#fff" : "#CBD5E1", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.4rem" }}>
-                <span style={{ fontSize: "0.8rem", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sec.title}</span>
-                <span style={{ fontSize: "0.68rem", padding: "0.1rem 0.45rem", borderRadius: "999px", background: "rgba(255,255,255,0.08)", color: "#94A3B8" }}>{sec.count}</span>
-              </button>
-            );
-          })}
-        </aside>
-
-        {/* COLUMN 2: COLOR-CODED QUICK-JUMP PILLS + SLIDE GRID */}
-        <main style={{ overflowY: "auto", padding: "1.1rem", display: "flex", flexDirection: "column", gap: "0.85rem" }}>
-          {activeSongSections.length > 1 && (
-            <div style={{ display: "flex", alignItems: "center", gap: "0.4rem", flexWrap: "wrap", padding: "0.55rem 0.75rem", borderRadius: "0.75rem", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}>
-              <span style={{ fontSize: "0.68rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "#94A3B8", marginRight: "0.25rem" }}>
-                Jump ({currentSongTitle}):
-              </span>
-              {activeSongSections.map((pill) => {
-                const isCurrentPill =
-                  slides[currentIdx]?.title === currentSongTitle &&
-                  (slides[currentIdx]?.sectionLabel || (slides[currentIdx]?.isTitleSlide ? "Title" : "")) === pill.label;
-                return (
-                  <button
-                    key={`${pill.label}-${pill.slideIdx}`}
-                    onClick={() => setCurrentIdx(pill.slideIdx)}
-                    style={{
-                      padding: "0.3rem 0.65rem",
-                      borderRadius: "999px",
-                      fontSize: "0.74rem",
-                      fontWeight: 700,
-                      background: isCurrentPill ? pill.color : "rgba(255,255,255,0.07)",
-                      border: `1px solid ${pill.color}`,
-                      color: "#FFFFFF",
-                      display: "flex",
-                      alignItems: "center",
-                      gap: "0.35rem",
-                    }}
-                  >
-                    {pill.keyNum <= 9 && (
-                      <span style={{ fontSize: "0.62rem", opacity: 0.85, padding: "0.02rem 0.3rem", borderRadius: "0.25rem", background: "rgba(0,0,0,0.35)" }}>
-                        {pill.keyNum}
-                      </span>
-                    )}
-                    {pill.label}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(185px, 1fr))", gap: "0.8rem" }}>
-            {slides.map((s: any, idx: number) => {
-              const active = idx === currentIdx;
-              const badgeColor = s.sectionColor || (s.isTitleSlide ? "#3B82F6" : s.isCountdown ? "#F59E0B" : s.isCustomSlide ? "#8B5CF6" : "#10B981");
-              const badgeLabel = s.sectionLabel || (s.isTitleSlide ? "Title" : s.isCountdown ? "Timer" : s.isCustomSlide ? "Custom" : `Slide ${idx + 1}`);
-              const preview = Array.isArray(s.elements) && s.elements.length > 0 ? s.elements.map((el: any) => el.text).filter(Boolean).join(" • ") : s.isTitleSlide ? s.title : s.isCustomSlide ? s.heading || s.text : s.text;
-              return (
-                <button key={idx} onClick={() => setCurrentIdx(idx)} style={{ position: "relative", aspectRatio: "16 / 9", borderRadius: "0.8rem", overflow: "hidden", border: active ? "2px solid #60A5FA" : "1px solid rgba(255,255,255,0.12)", background: s.originalBgUrl ? `url(${s.originalBgUrl}) center/cover` : s.originalBgColor || "rgba(30, 41, 59, 0.7)", display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "0.6rem", textAlign: "left", color: "#fff" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%" }}>
-                    <span style={{ fontSize: "0.65rem", fontWeight: 700, padding: "0.14rem 0.48rem", borderRadius: "0.38rem", background: badgeColor }}>{badgeLabel}</span>
-                    {s.audioUrl && <span style={{ padding: "0.15rem 0.35rem", borderRadius: "0.35rem", background: "rgba(0,0,0,0.65)", color: "#38BDF8" }}><Music size={11} /></span>}
-                  </div>
-                  <div className={slideFont?.className || ""} style={{ fontSize: "0.78rem", fontWeight: 600, lineHeight: 1.32, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden", textShadow: "0 1px 6px rgba(0,0,0,0.8)" }}>
-                    {preview || "(Empty Slide)"}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
-        </main>
-
-        <aside style={{ borderLeft: "1px solid rgba(255,255,255,0.09)", background: "rgba(11, 17, 32, 0.78)", padding: "0.9rem", display: "flex", flexDirection: "column", gap: "0.85rem", overflowY: "auto" }}>
-          <div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.4rem" }}>
-              <span style={{ fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", color: "#EF4444" }}>● Live Output</span>
-              <div style={{ display: "flex", gap: "0.3rem" }}>
-                <button onClick={() => setCurrentIdx((i: number) => Math.max(i - 1, 0))} disabled={currentIdx === 0} style={{ padding: "0.25rem 0.45rem", borderRadius: "0.4rem", background: "rgba(255,255,255,0.08)", color: "#fff", opacity: currentIdx === 0 ? 0.35 : 1 }}><ChevronLeft size={14} /></button>
-                <button onClick={() => setCurrentIdx((i: number) => Math.min(i + 1, slides.length - 1))} disabled={currentIdx === slides.length - 1} style={{ padding: "0.25rem 0.45rem", borderRadius: "0.4rem", background: "#2563EB", color: "#fff", opacity: currentIdx === slides.length - 1 ? 0.35 : 1 }}><ChevronRight size={14} /></button>
-              </div>
-            </div>
-
-            <div className={!hasMedia && !isBroadcastMode && activeBgInfo.mode === "preset" ? activeBgInfo.preset.className : ""} style={{ position: "relative", aspectRatio: "16 / 9", width: "100%", borderRadius: "0.75rem", overflow: "hidden", border: "1px solid rgba(255,255,255,0.2)", backgroundColor: outputMode === "chroma-green" ? "#00FF00" : outputMode === "lower-third" ? "#090D16" : activeBgInfo.mode === "pptx" ? activeBgInfo.color : "#020617", color: !isBroadcastMode && activeBgInfo.mode === "preset" && activeBgInfo.preset.isLight && !hasMedia ? "#0F172A" : "#FFFFFF", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "0.75rem", textAlign: "center" }}>
-              {!isBroadcastMode && activeBgInfo.mode === "custom" && <MediaBg url={activeBgInfo.url} uploadedKind={uploadedMediaKind} overlayDarkness={overlayDarkness} onImageError={() => setCustomMediaFailed(true)} />}
-              {!isBroadcastMode && activeBgInfo.mode === "pptx" && activeBgInfo.url && <img src={activeBgInfo.url} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />}
-              {!isBroadcastMode && activeBgInfo.mode === "preset" && activeBgInfo.preset.type === "video" && <MotionCanvas mode={activeBgInfo.preset.id} />}
-
-              {!isBlackout && !isCleared && (
-                isBroadcastMode ? (
-                  <div className={slideFont?.className || ""} style={{ position: "absolute", left: "0.5rem", right: "0.5rem", bottom: "0.5rem", zIndex: 10, padding: "0.45rem 0.65rem", borderRadius: "0.45rem", background: "rgba(9, 13, 22, 0.9)", border: "1px solid rgba(255,255,255,0.18)", color: "#fff", fontSize: "0.66rem", fontWeight: 600, lineHeight: 1.25, whiteSpace: "pre-line" }}>{lowerThirdPreview.main}</div>
-                ) : Array.isArray(displayedSlide.elements) && displayedSlide.elements.length > 0 ? (
-                  <div style={{ position: "absolute", inset: 0, zIndex: 10, opacity: fading ? 0 : 1, transition: "opacity 0.15s ease" }}>
-                    {displayedSlide.elements.map((el: any) => (
-                      <div key={el.id} style={{ position: "absolute", left: `${el.x}%`, top: `${el.y}%`, width: `${el.width}%`, transform: "translate(-50%, -50%)", fontFamily: el.fontFamily || slideFont?.family || "'Jost', sans-serif", fontSize: `${Math.max(8, (el.fontSize || 3) * 3.1)}px`, fontWeight: el.bold ? 700 : 500, color: el.color || "#fff", textAlign: el.align || "center", background: el.bgBox || "transparent", padding: el.bgBox ? "0.2em 0.45em" : "0", borderRadius: "0.3em", whiteSpace: "pre-line", lineHeight: 1.28, textShadow: hasMedia ? "0 1px 6px rgba(0,0,0,0.8)" : "none" }}>{el.text}</div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className={slideFont?.className || ""} style={{ position: "relative", zIndex: 10, fontSize: fontSize === "large" ? "0.92rem" : "0.78rem", fontWeight: 600, whiteSpace: "pre-line", lineHeight: 1.35, opacity: fading ? 0 : 1, transition: "opacity 0.15s ease", textShadow: hasMedia ? "0 2px 10px rgba(0,0,0,0.75)" : "none" }}>
-                    {displayedSlide.isCountdown ? `${displayedSlide.heading || "Countdown"}\n${mins}:${secs}` : displayedSlide.isTitleSlide ? displayedSlide.title : displayedSlide.text || displayedSlide.heading}
-                  </div>
-                )
-              )}
-
-              {!isBlackout && !isCleared && !isBroadcastMode && showCcliFooter && !displayedSlide.isCustomSlide && !displayedSlide.isCountdown && ccliMiniText && (
-                <div style={{ position: "absolute", left: "0.5rem", right: "0.5rem", bottom: "0.3rem", zIndex: 12, fontSize: "0.46rem", opacity: 0.75, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", textShadow: hasMedia ? "0 1px 4px rgba(0,0,0,0.85)" : "none", pointerEvents: "none" }}>
-                  {ccliMiniText}
-                </div>
-              )}
-
-              {isBlackout && <div style={{ position: "absolute", inset: 0, zIndex: 20, background: "#000", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "0.72rem", fontWeight: 700, color: "#EF4444" }}>BLACKOUT ACTIVE</div>}
-            </div>
-          </div>
-
-          <div style={{ padding: "0.65rem 0.8rem", borderRadius: "0.7rem", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)" }}>
-            <div style={{ fontSize: "0.68rem", fontWeight: 700, textTransform: "uppercase", color: "#64748B", marginBottom: "0.25rem" }}>Up Next</div>
-            <div className={slideFont?.className || ""} style={{ fontSize: "0.8rem", color: "#CBD5E1", whiteSpace: "pre-line", lineHeight: 1.35, maxHeight: "3.9em", overflow: "hidden" }}>
-              {displayedNextSlide ? (displayedNextSlide.isTitleSlide ? `Title: ${displayedNextSlide.title}` : displayedNextSlide.text || displayedNextSlide.heading || "Custom Slide") : "End of presentation"}
-            </div>
-          </div>
-
-          <div style={{ padding: "0.65rem 0.8rem", borderRadius: "0.7rem", background: "rgba(255,255,255,0.04)", border: "1px solid rgba(255,255,255,0.08)", display: "flex", flexDirection: "column", gap: "0.45rem" }}>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span style={{ fontSize: "0.68rem", fontWeight: 700, textTransform: "uppercase", color: "#38BDF8", display: "flex", alignItems: "center", gap: "0.3rem" }}><Music size={12} /> Audio Deck</span>
-              <label style={{ fontSize: "0.68rem", color: "#94A3B8", cursor: "pointer", textDecoration: "underline" }}>
-                Load Audio
-                <input type="file" accept="audio/*" style={{ display: "none" }} onChange={(e) => { const f = e.target.files?.[0]; if (!f) return; const url = URL.createObjectURL(f); setAudioSrc(url); setAudioTrackName(f.name); setTimeout(() => { audioRef.current?.play().then(() => setIsAudioPlaying(true)).catch(() => {}); }, 50); }} />
-              </label>
-            </div>
-            <div style={{ fontSize: "0.75rem", color: audioTrackName ? "#F8FAFC" : "#64748B", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{audioTrackName || "No audio loaded (auto-plays slide audio)"}</div>
-            {audioSrc && (
-              <div style={{ display: "flex", alignItems: "center", gap: "0.4rem" }}>
-                <button onClick={() => { if (!audioRef.current) return; if (isAudioPlaying) { audioRef.current.pause(); setIsAudioPlaying(false); } else { audioRef.current.play().then(() => setIsAudioPlaying(true)); } }} style={{ padding: "0.3rem 0.55rem", borderRadius: "0.4rem", background: "#2563EB", color: "#fff", display: "flex" }}>{isAudioPlaying ? <Pause size={13} /> : <Play size={13} />}</button>
-                <button onClick={handleFadeOutAudio} style={{ padding: "0.28rem 0.5rem", borderRadius: "0.4rem", background: "rgba(255,255,255,0.08)", color: "#E2E8F0", fontSize: "0.7rem", fontWeight: 600 }}>Fade Out</button>
-                <button onClick={() => setAudioLoop((l) => !l)} title="Loop Audio" style={{ padding: "0.3rem", borderRadius: "0.4rem", background: audioLoop ? "rgba(56,189,248,0.2)" : "transparent", color: audioLoop ? "#38BDF8" : "#64748B" }}><Repeat size={13} /></button>
-                <button onClick={() => { const nextMute = !isMuted; setIsMuted(nextMute); if (audioRef.current) audioRef.current.volume = nextMute ? 0 : audioVolume; }} style={{ padding: "0.3rem", color: "#94A3B8" }}>{isMuted ? <VolumeX size={13} /> : <Volume2 size={13} />}</button>
-              </div>
-            )}
-          </div>
-
-          <div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.35rem" }}>
-              <span style={{ fontSize: "0.68rem", fontWeight: 700, textTransform: "uppercase", color: "#64748B", display: "flex", alignItems: "center", gap: "0.3rem" }}><Layers size={12} /> Live Background Override</span>
-              {liveBgOverride && <button onClick={() => setLiveBgOverride("")} style={{ fontSize: "0.68rem", color: "#38BDF8" }}>Reset</button>}
-            </div>
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "0.35rem" }}>
-              {videoPresets.map((p: any) => {
-                const selected = liveBgOverride === p.id;
-                return (
-                  <button key={p.id} onClick={() => setLiveBgOverride(selected ? "" : p.id)} style={{ padding: "0.4rem 0.55rem", borderRadius: "0.5rem", fontSize: "0.72rem", fontWeight: 500, textAlign: "left", background: selected ? "rgba(37,99,235,0.28)" : "rgba(255,255,255,0.04)", border: selected ? "1px solid #3B82F6" : "1px solid rgba(255,255,255,0.08)", color: "#E2E8F0", display: "flex", alignItems: "center", gap: "0.35rem", overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" }}>
-                    <Film size={11} color="#60A5FA" style={{ flexShrink: 0 }} />
-                    <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>{p.name}</span>
-                  </button>
-                export function formatLyricsForSlides(raw: string, maxLines = 4): string {
+export function formatLyricsForSlides(raw: string, maxLines = 4): string {
   if (!raw) return '';
   const cleaned = raw
     .split('\r\n')
@@ -968,11 +29,1104 @@ export function Presenter({
   return slides.join('\n\n');
 }
 
+export function SettingsModal({
+  show, onClose, selectedBg, setSelectedBg, presets,
+  customMediaUrl, setCustomMediaUrl, uploadedMediaKind, setUploadedMediaKind,
+  customMediaFailed, setCustomMediaFailed,
+  overlayDarkness, slideFont, setSlideFont, fonts, fontSize, setFontSize,
+  hasMediaBackground, hasValidCustomMedia,
+  theme, setTheme, maxLinesPerSlide, setMaxLinesPerSlide, showTitleSlides, setShowTitleSlides,
+  fadeEnabled, setFadeEnabled, recordHistory, setRecordHistory,
+  showCcliFooter, setShowCcliFooter, churchCcliLicense, setChurchCcliLicense,
+  songs = []
+}: any) {
+  const [settingsTab, setSettingsTab] = useState<'projection' | 'general' | 'ccli' | 'details'>('projection');
+  const [uploadedFileName, setUploadedFileName] = useState('');
+  const [historyFilter, setHistoryFilter] = useState('');
+  const [ccliFilter, setCcliFilter] = useState('');
+  const [historyVersion, setHistoryVersion] = useState(0);
+  const [licenses, setLicenses] = useState(() => getSongLicenses());
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (show) setLicenses(getSongLicenses());
+  }, [show]);
+
+  if (!show) return null;
+
+  function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const isVideo = file.type.startsWith('video/');
+    const kind = isVideo ? 'video' : 'image';
+    setUploadedFileName(file.name);
+    setUploadedMediaKind(kind);
+    setCustomMediaFailed(false);
+
+    if (!isVideo && file.size < 2.5 * 1024 * 1024) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          setCustomMediaUrl(reader.result);
+        }
+      };
+      reader.readAsDataURL(file);
+    } else {
+      const objectUrl = URL.createObjectURL(file);
+      setCustomMediaUrl(objectUrl);
+    }
+  }
+
+  function handleLicenseChange(songId: string, field: 'ccliNumber' | 'copyright', value: string) {
+    const current = licenses[songId] || { ccliNumber: '', copyright: '' };
+    const updated = { ...current, [field]: value };
+    setSongLicense(songId, updated);
+    setLicenses({ ...licenses, [songId]: updated });
+  }
+
+  const historyLogs = settingsTab === 'details' ? getProjectionHistory() : [];
+  const filteredLogs = historyLogs.filter(
+    (entry) =>
+      entry.title.toLowerCase().includes(historyFilter.toLowerCase()) ||
+      entry.source.toLowerCase().includes(historyFilter.toLowerCase()) ||
+      (entry.ccliNumber || '').toLowerCase().includes(historyFilter.toLowerCase()) ||
+      (entry.copyright || '').toLowerCase().includes(historyFilter.toLowerCase())
+  );
+
+  const songCountsMap = new Map<string, { title: string; artist: string; ccli: string; copyright: string; count: number; lastPlayed: number }>();
+  historyLogs.forEach((entry) => {
+    const liveMeta = (entry.songId && licenses[entry.songId]) || licenses[entry.title] || {};
+    const effectiveCcli = entry.ccliNumber || liveMeta.ccliNumber || '';
+    const effectiveCopy = entry.copyright || liveMeta.copyright || '';
+    const key = effectiveCcli ? `ccli:${effectiveCcli}` : `title:${entry.title.toLowerCase()}`;
+    const prev = songCountsMap.get(key);
+    if (!prev) {
+      songCountsMap.set(key, {
+        title: entry.title,
+        artist: entry.artist || '',
+        ccli: effectiveCcli,
+        copyright: effectiveCopy,
+        count: 1,
+        lastPlayed: entry.timestamp,
+      });
+    } else {
+      prev.count += 1;
+      if (!prev.ccli && effectiveCcli) prev.ccli = effectiveCcli;
+      if (!prev.copyright && effectiveCopy) prev.copyright = effectiveCopy;
+      if (entry.timestamp > prev.lastPlayed) prev.lastPlayed = entry.timestamp;
+    }
+  });
+  const topSongs = Array.from(songCountsMap.values()).sort((a, b) => b.count - a.count);
+
+  function exportHistoryCsv() {
+    const rows = [
+      ['Date', 'Time', 'Song Title', 'Artist', 'CCLI Number', 'Copyright Tag', 'Setlist / Source'],
+      ...historyLogs.map((l) => {
+        const d = new Date(l.timestamp);
+        const liveMeta = (l.songId && licenses[l.songId]) || licenses[l.title] || {};
+        const ccli = l.ccliNumber || liveMeta.ccliNumber || '';
+        const copy = l.copyright || liveMeta.copyright || '';
+        return [
+          d.toLocaleDateString(),
+          d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          `"${(l.title || '').replace(/"/g, '""')}"`,
+          `"${(l.artist || '').replace(/"/g, '""')}"`,
+          `"${ccli.replace(/"/g, '""')}"`,
+          `"${copy.replace(/"/g, '""')}"`,
+          `"${(l.source || '').replace(/"/g, '""')}"`,
+        ];
+      }),
+    ];
+    const csvContent = 'data:text/csv;charset=utf-8,' + rows.map((r) => r.join(',')).join('\n');
+    const link = document.createElement('a');
+    link.setAttribute('href', encodeURI(csvContent));
+    link.setAttribute('download', `worshipslides-ccli-report-${new Date().toISOString().slice(0, 10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+
+  const filteredSongsForCcli = songs.filter(
+    (s: any) =>
+      (s.title || '').toLowerCase().includes(ccliFilter.toLowerCase()) ||
+      (s.artist || '').toLowerCase().includes(ccliFilter.toLowerCase()) ||
+      (licenses[s.id]?.ccliNumber || '').includes(ccliFilter)
+  );
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 40, background: 'rgba(0,0,0,0.45)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
+      <div className="liquid-modal" style={{ borderRadius: '1.35rem', maxWidth: '580px', width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: '1.75rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+          <h2 className="font-display" style={{ fontSize: '1.25rem', fontWeight: 700 }}>Settings & CCLI Details</h2>
+          <button onClick={onClose} style={{ color: 'var(--muted)', padding: '0.25rem' }}><X size={20} /></button>
+        </div>
+
+        <div className="liquid-pill" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', padding: '0.25rem', borderRadius: '0.8rem', gap: '0.2rem', marginBottom: '1.35rem' }}>
+          <button
+            type="button"
+            onClick={() => setSettingsTab('general')}
+            style={{
+              padding: '0.5rem 0.4rem', borderRadius: '0.6rem', fontSize: '0.78rem', fontWeight: 600,
+              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.3rem',
+              background: settingsTab === 'general' ? 'var(--surface-solid)' : 'transparent',
+              color: settingsTab === 'general' ? 'var(--ink)' : 'var(--muted)',
+              boxShadow: settingsTab === 'general' ? '0 2px 6px rgba(0,0,0,0.06)' : 'none'
+            }}
+          >
+            <Settings size={13} /> General
+          </button>
+          <button
+            type="button"
+            onClick={() => setSettingsTab('projection')}
+            style={{
+              padding: '0.5rem 0.4rem', borderRadius: '0.6rem', fontSize: '0.78rem', fontWeight: 600,
+              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.3rem',
+              background: settingsTab === 'projection' ? 'var(--surface-solid)' : 'transparent',
+              color: settingsTab === 'projection' ? 'var(--ink)' : 'var(--muted)',
+              boxShadow: settingsTab === 'projection' ? '0 2px 6px rgba(0,0,0,0.06)' : 'none'
+            }}
+          >
+            <Monitor size={13} /> Screen
+          </button>
+          <button
+            type="button"
+            onClick={() => { setLicenses(getSongLicenses()); setSettingsTab('ccli'); }}
+            style={{
+              padding: '0.5rem 0.4rem', borderRadius: '0.6rem', fontSize: '0.78rem', fontWeight: 600,
+              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.3rem',
+              background: settingsTab === 'ccli' ? 'var(--surface-solid)' : 'transparent',
+              color: settingsTab === 'ccli' ? 'var(--ink)' : 'var(--muted)',
+              boxShadow: settingsTab === 'ccli' ? '0 2px 6px rgba(0,0,0,0.06)' : 'none'
+            }}
+          >
+            <Tag size={13} /> CCLI Tags
+          </button>
+          <button
+            type="button"
+            onClick={() => { setLicenses(getSongLicenses()); setSettingsTab('details'); }}
+            style={{
+              padding: '0.5rem 0.4rem', borderRadius: '0.6rem', fontSize: '0.78rem', fontWeight: 600,
+              display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.3rem',
+              background: settingsTab === 'details' ? 'var(--surface-solid)' : 'transparent',
+              color: settingsTab === 'details' ? 'var(--ink)' : 'var(--muted)',
+              boxShadow: settingsTab === 'details' ? '0 2px 6px rgba(0,0,0,0.06)' : 'none'
+            }}
+          >
+            <BarChart3 size={13} /> History
+          </button>
+        </div>
+
+        {settingsTab === 'ccli' ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', marginBottom: '1.5rem' }}>
+            <div style={{ fontSize: '0.8rem', color: 'var(--muted)' }}>
+              Assign a <strong>CCLI Song #</strong> and <strong>Copyright tag</strong> to each song. These tags automatically appear in your 2-year projection history and CSV reports.
+            </div>
+
+            <div style={{ position: 'relative' }}>
+              <Search size={14} color="var(--muted)" style={{ position: 'absolute', left: '0.85rem', top: '50%', transform: 'translateY(-50%)' }} />
+              <input
+                type="text"
+                placeholder="Search songs or CCLI numbers..."
+                value={ccliFilter}
+                onChange={(e) => setCcliFilter(e.target.value)}
+                style={{ paddingLeft: '2.25rem', paddingTop: '0.5rem', paddingBottom: '0.5rem', fontSize: '0.82rem' }}
+              />
+            </div>
+
+            <div style={{ maxHeight: '320px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+              {filteredSongsForCcli.length === 0 ? (
+                <div style={{ padding: '1.25rem', textAlign: 'center', fontSize: '0.8rem', color: 'var(--muted)' }}>
+                  No songs found. Add songs in your Songs library first!
+                </div>
+              ) : (
+                filteredSongsForCcli.map((s: any) => {
+                  const meta = licenses[s.id] || licenses[s.title] || { ccliNumber: '', copyright: '' };
+                  return (
+                    <div key={s.id} style={{ padding: '0.8rem', borderRadius: '0.85rem', border: '1px solid var(--border-outer)', background: 'var(--surface-solid)', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontWeight: 600, fontSize: '0.88rem' }}>{s.title}</span>
+                        {s.artist && <span style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>{s.artist}</span>}
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.6fr', gap: '0.5rem' }}>
+                        <input
+                          type="text"
+                          placeholder="CCLI # (e.g. 7067555)"
+                          value={meta.ccliNumber || ''}
+                          onChange={(e) => handleLicenseChange(s.id, 'ccliNumber', e.target.value)}
+                          style={{ padding: '0.4rem 0.65rem', fontSize: '0.78rem' }}
+                        />
+                        <input
+                          type="text"
+                          placeholder="Copyright (e.g. © 2018 Bethel Music)"
+                          value={meta.copyright || ''}
+                          onChange={(e) => handleLicenseChange(s.id, 'copyright', e.target.value)}
+                          style={{ padding: '0.4rem 0.65rem', fontSize: '0.78rem' }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        ) : settingsTab === 'details' ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginBottom: '1.5rem' }} data-v={historyVersion}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.6rem' }}>
+              <div style={{ padding: '0.75rem', borderRadius: '0.8rem', border: '1px solid var(--border-outer)', background: 'var(--surface-solid)', textAlign: 'center' }}>
+                <div className="font-display" style={{ fontSize: '1.35rem', fontWeight: 700, color: 'var(--accent)' }}>{historyLogs.length}</div>
+                <div style={{ fontSize: '0.72rem', color: 'var(--muted)' }}>Total Projections (2 Yr)</div>
+              </div>
+              <div style={{ padding: '0.75rem', borderRadius: '0.8rem', border: '1px solid var(--border-outer)', background: 'var(--surface-solid)', textAlign: 'center' }}>
+                <div className="font-display" style={{ fontSize: '1.35rem', fontWeight: 700, color: 'var(--ink)' }}>{topSongs.length}</div>
+                <div style={{ fontSize: '0.72rem', color: 'var(--muted)' }}>Unique Songs Used</div>
+              </div>
+              <div style={{ padding: '0.75rem', borderRadius: '0.8rem', border: '1px solid var(--border-outer)', background: 'var(--surface-solid)', textAlign: 'center' }}>
+                <div className="font-display" style={{ fontSize: '1.35rem', fontWeight: 700, color: 'var(--ink)' }}>
+                  {topSongs.filter((t) => Boolean(t.ccli)).length}
+                </div>
+                <div style={{ fontSize: '0.72rem', color: 'var(--muted)' }}>Tagged CCLI Songs</div>
+              </div>
+            </div>
+
+            {topSongs.length > 0 && (
+              <div style={{ padding: '0.85rem', borderRadius: '0.85rem', border: '1px solid var(--border-outer)', background: 'var(--surface-solid)' }}>
+                <div style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--muted)', marginBottom: '0.5rem' }}>
+                  CCLI & Song Usage Summary (Last 2 Years)
+                </div>
+                <div style={{ maxHeight: '145px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                  {topSongs.map((s, idx) => (
+                    <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.8rem', paddingBottom: '0.35rem', borderBottom: '1px solid var(--border-outer)', gap: '0.5rem' }}>
+                      <div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                          <span style={{ fontWeight: 600 }}>{s.title}</span>
+                          {s.ccli && (
+                            <span style={{ padding: '0.1rem 0.45rem', borderRadius: '0.35rem', background: 'var(--surface-subtle)', border: '1px solid var(--border-outer)', fontSize: '0.7rem', fontWeight: 600 }}>
+                              CCLI #{s.ccli}
+                            </span>
+                          )}
+                        </div>
+                        {s.copyright && (
+                          <div style={{ fontSize: '0.7rem', color: 'var(--muted)', marginTop: '0.1rem' }}>{s.copyright}</div>
+                        )}
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexShrink: 0 }}>
+                        <span style={{ fontSize: '0.7rem', color: 'var(--muted)' }}>Last: {new Date(s.lastPlayed).toLocaleDateString()}</span>
+                        <span style={{ padding: '0.15rem 0.55rem', borderRadius: '999px', background: 'var(--accent-soft)', color: 'var(--accent)', fontWeight: 700, fontSize: '0.72rem' }}>
+                          {s.count}x
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.45rem', gap: '0.5rem' }}>
+                <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--muted)' }}>Projection Log (Songs, CCLI & Setlists)</span>
+                <div style={{ display: 'flex', gap: '0.4rem' }}>
+                  {historyLogs.length > 0 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={exportHistoryCsv}
+                        style={{ padding: '0.3rem 0.6rem', borderRadius: '0.5rem', fontSize: '0.72rem', fontWeight: 600, background: 'var(--accent-soft)', color: 'var(--accent)', display: 'flex', alignItems: 'center', gap: '0.3rem' }}
+                      >
+                        <Download size={12} /> Export CCLI CSV
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (window.confirm('Clear all 2-year song projection history?')) {
+                            clearProjectionHistory();
+                            setHistoryVersion((v) => v + 1);
+                          }
+                        }}
+                        style={{ padding: '0.3rem 0.5rem', borderRadius: '0.5rem', fontSize: '0.72rem', color: '#EF4444', border: '1px solid var(--border-outer)', display: 'flex', alignItems: 'center' }}
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div style={{ position: 'relative', marginBottom: '0.5rem' }}>
+                <Search size={13} color="var(--muted)" style={{ position: 'absolute', left: '0.8rem', top: '50%', transform: 'translateY(-50%)' }} />
+                <input
+                  type="text"
+                  placeholder="Filter by song, CCLI #, copyright, or setlist..."
+                  value={historyFilter}
+                  onChange={(e) => setHistoryFilter(e.target.value)}
+                  style={{ paddingLeft: '2.1rem', paddingTop: '0.45rem', paddingBottom: '0.45rem', fontSize: '0.8rem' }}
+                />
+              </div>
+
+              <div style={{ maxHeight: '165px', overflowY: 'auto', border: '1px solid var(--border-outer)', borderRadius: '0.8rem', background: 'var(--surface-solid)' }}>
+                {filteredLogs.length === 0 ? (
+                  <div style={{ padding: '1.25rem', textAlign: 'center', fontSize: '0.8rem', color: 'var(--muted)' }}>
+                    No projected songs recorded yet. Present any song or setlist to start tracking!
+                  </div>
+                ) : (
+                  filteredLogs.map((entry) => {
+                    const liveMeta = (entry.songId && licenses[entry.songId]) || licenses[entry.title] || {};
+                    const ccli = entry.ccliNumber || liveMeta.ccliNumber || '';
+                    const copy = entry.copyright || liveMeta.copyright || '';
+                    return (
+                      <div key={entry.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.55rem 0.85rem', borderBottom: '1px solid var(--border-outer)', fontSize: '0.8rem', gap: '0.5rem' }}>
+                        <div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                            <span style={{ fontWeight: 600 }}>{entry.title}</span>
+                            {ccli && (
+                              <span style={{ fontSize: '0.68rem', fontWeight: 600, padding: '0.08rem 0.4rem', borderRadius: '0.3rem', background: 'var(--accent-soft)', color: 'var(--accent)' }}>
+                                CCLI #{ccli}
+                              </span>
+                            )}
+                          </div>
+                          <div style={{ fontSize: '0.72rem', color: 'var(--muted)' }}>
+                            {entry.source === 'Single Song' ? 'Single Song' : `Setlist: ${entry.source}`}
+                            {copy ? ` • ${copy}` : ''}
+                          </div>
+                        </div>
+                        <div style={{ textAlign: 'right', fontSize: '0.72rem', color: 'var(--muted)', flexShrink: 0 }}>
+                          <div>{new Date(entry.timestamp).toLocaleDateString()}</div>
+                          <div>{new Date(entry.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          </div>
+        ) : settingsTab === 'general' ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginBottom: '1.5rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.85rem 1rem', borderRadius: '0.85rem', border: '1px solid var(--border-outer)', background: 'var(--surface-solid)' }}>
+              <div>
+                <div style={{ fontSize: '0.875rem', fontWeight: 600 }}>App Theme</div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>Blue/White Light or Black/Amber Dark</div>
+              </div>
+              <div className="liquid-pill" style={{ display: 'flex', padding: '0.2rem', borderRadius: '0.65rem' }}>
+                <button type="button" onClick={() => setTheme('light')} style={{ padding: '0.35rem 0.7rem', borderRadius: '0.45rem', fontSize: '0.8rem', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '0.35rem', background: theme === 'light' ? 'var(--surface-solid)' : 'transparent', color: theme === 'light' ? 'var(--ink)' : 'var(--muted)' }}>
+                  <Sun size={13} /> Light
+                </button>
+                <button type="button" onClick={() => setTheme('dark')} style={{ padding: '0.35rem 0.7rem', borderRadius: '0.45rem', fontSize: '0.8rem', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '0.35rem', background: theme === 'dark' ? 'var(--surface-solid)' : 'transparent', color: theme === 'dark' ? 'var(--ink)' : 'var(--muted)' }}>
+                  <Moon size={13} /> Dark
+                </button>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.85rem 1rem', borderRadius: '0.85rem', border: '1px solid var(--border-outer)', background: 'var(--surface-solid)' }}>
+              <div>
+                <div style={{ fontSize: '0.875rem', fontWeight: 600 }}>Record Projection History</div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>Turn off during rehearsals so practice runs aren't logged</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRecordHistory(!recordHistory)}
+                style={{
+                  padding: '0.4rem 0.85rem', borderRadius: '0.6rem', fontSize: '0.8rem', fontWeight: 600,
+                  background: recordHistory ? '#16A34A' : 'var(--surface-subtle)',
+                  color: recordHistory ? '#FFFFFF' : 'var(--muted)'
+                }}
+              >
+                {recordHistory ? 'Recording On' : 'Paused (Practice)'}
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.85rem 1rem', borderRadius: '0.85rem', border: '1px solid var(--border-outer)', background: 'var(--surface-solid)' }}>
+              <div>
+                <div style={{ fontSize: '0.875rem', fontWeight: 600 }}>Max Lines Per Slide</div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>Auto-splits long verses so text fits cleanly</div>
+              </div>
+              <div className="liquid-pill" style={{ display: 'flex', padding: '0.2rem', borderRadius: '0.65rem' }}>
+                {[2, 4, 6].map((num) => (
+                  <button key={num} type="button" onClick={() => setMaxLinesPerSlide(num)} style={{ padding: '0.35rem 0.75rem', borderRadius: '0.45rem', fontSize: '0.8rem', fontWeight: 600, background: maxLinesPerSlide === num ? 'var(--surface-solid)' : 'transparent', color: maxLinesPerSlide === num ? 'var(--ink)' : 'var(--muted)' }}>
+                    {num} lines
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.85rem 1rem', borderRadius: '0.85rem', border: '1px solid var(--border-outer)', background: 'var(--surface-solid)' }}>
+              <div>
+                <div style={{ fontSize: '0.875rem', fontWeight: 600 }}>Song Title Intro Slide</div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>Show title and artist slide before lyrics begin</div>
+              </div>
+              <button type="button" onClick={() => setShowTitleSlides(!showTitleSlides)} style={{ padding: '0.4rem 0.85rem', borderRadius: '0.6rem', fontSize: '0.8rem', fontWeight: 600, background: showTitleSlides ? 'var(--accent)' : 'var(--surface-subtle)', color: showTitleSlides ? 'var(--accent-text)' : 'var(--muted)' }}>
+                {showTitleSlides ? 'Enabled' : 'Off'}
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0.85rem 1rem', borderRadius: '0.85rem', border: '1px solid var(--border-outer)', background: 'var(--surface-solid)' }}>
+              <div>
+                <div style={{ fontSize: '0.875rem', fontWeight: 600 }}>Fade Between Songs and Slides</div>
+                <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>Smooth cross-fade transition during projection</div>
+              </div>
+              <button type="button" onClick={() => setFadeEnabled(!fadeEnabled)} style={{ padding: '0.4rem 0.85rem', borderRadius: '0.6rem', fontSize: '0.8rem', fontWeight: 600, background: fadeEnabled ? 'var(--accent)' : 'var(--surface-subtle)', color: fadeEnabled ? 'var(--accent-text)' : 'var(--muted)' }}>
+                {fadeEnabled ? 'On' : 'Off'}
+              </button>
+            </div>
+
+            <div style={{ padding: '0.85rem 1rem', borderRadius: '0.85rem', border: '1px solid var(--border-outer)', background: 'var(--surface-solid)', display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem' }}>
+                <div>
+                  <div style={{ fontSize: '0.875rem', fontWeight: 600 }}>On-Screen CCLI Copyright Footer</div>
+                  <div style={{ fontSize: '0.75rem', color: 'var(--muted)' }}>Show song copyright & CCLI numbers at bottom of slides</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowCcliFooter(!showCcliFooter)}
+                  style={{
+                    padding: '0.4rem 0.85rem', borderRadius: '0.6rem', fontSize: '0.8rem', fontWeight: 600,
+                    background: showCcliFooter ? 'var(--accent)' : 'var(--surface-subtle)',
+                    color: showCcliFooter ? 'var(--accent-text)' : 'var(--muted)'
+                  }}
+                >
+                  {showCcliFooter ? 'Enabled' : 'Off'}
+                </button>
+              </div>
+
+              {showCcliFooter && (
+                <input
+                  type="text"
+                  placeholder="Your Church CCLI License # (optional, e.g. 123456)"
+                  value={churchCcliLicense || ''}
+                  onChange={(e) => setChurchCcliLicense(e.target.value)}
+                  style={{ padding: '0.45rem 0.75rem', fontSize: '0.8rem' }}
+                />
+              )}
+            </div>
+          </div>
+        ) : (
+          <div>
+            <div
+              className={!hasMediaBackground ? selectedBg.className : ''}
+              style={{
+                position: 'relative', height: '140px', borderRadius: '0.95rem', overflow: 'hidden',
+                display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', textAlign: 'center',
+                border: '1px solid var(--border-outer)', marginBottom: '1.25rem', backgroundColor: '#020617',
+                color: hasMediaBackground ? '#FFFFFF' : (selectedBg.isLight ? '#0F172A' : '#FFFFFF')
+              }}
+            >
+              {hasValidCustomMedia && (
+                <MediaBg url={customMediaUrl} uploadedKind={uploadedMediaKind} overlayDarkness={overlayDarkness} onImageError={() => setCustomMediaFailed(true)} />
+              )}
+              {!hasValidCustomMedia && selectedBg.type === 'video' && (
+                <MotionCanvas mode={selectedBg.id} />
+              )}
+              <span className={slideFont.className} style={{ position: 'relative', zIndex: 10, fontWeight: 600, fontSize: fontSize === 'large' ? '1.2rem' : '1rem', textShadow: hasMediaBackground ? '0 2px 12px rgba(0,0,0,0.6)' : 'none' }}>
+                Amazing grace, how sweet the sound
+              </span>
+            </div>
+
+            <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', fontWeight: 600, color: 'var(--muted)', marginBottom: '0.5rem' }}>
+              <Film size={14} /> Default Motion Scene and Textured Background
+            </label>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.5rem', marginBottom: '1.25rem' }}>
+              {presets.map((bg: any) => {
+                const isSelected = !hasValidCustomMedia && selectedBg.id === bg.id;
+                return (
+                  <button
+                    key={bg.id}
+                    type="button"
+                    onClick={() => { setSelectedBg(bg); setCustomMediaUrl(''); setUploadedMediaKind(''); setUploadedFileName(''); setCustomMediaFailed(false); }}
+                    style={{
+                      padding: '0.55rem 0.75rem', borderRadius: '0.75rem',
+                      border: isSelected ? '1.5px solid var(--accent)' : '1px solid var(--border-outer)',
+                      background: isSelected ? 'var(--accent-soft)' : 'var(--surface-solid)',
+                      display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.8rem', fontWeight: 500
+                    }}
+                  >
+                    <span style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                      {bg.type === 'video' ? <Film size={13} color="var(--accent)" /> : <span className={bg.className} style={{ width: '13px', height: '13px', borderRadius: '999px', border: '1px solid rgba(128,128,128,0.3)', display: 'inline-block' }} />}
+                      {bg.name}
+                    </span>
+                    {isSelected && <Check size={14} color="var(--accent)" />}
+                  </button>
                 );
               })}
             </div>
+
+            <div style={{ marginBottom: '1.25rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem', flexWrap: 'wrap', gap: '0.4rem' }}>
+                <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--muted)' }}>
+                  Custom Background (Upload File or Paste Link)
+                </label>
+                <div>
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*,video/mp4,video/webm,video/ogg"
+                    onChange={handleFileUpload}
+                    style={{ display: 'none' }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    style={{
+                      padding: '0.35rem 0.75rem', borderRadius: '0.6rem', fontSize: '0.78rem', fontWeight: 600,
+                      background: 'var(--accent-soft)', color: 'var(--accent)',
+                      display: 'flex', alignItems: 'center', gap: '0.35rem'
+                    }}
+                  >
+                    <Upload size={13} /> {uploadedFileName ? `Uploaded: ${uploadedFileName.slice(0, 18)}` : 'Upload Image / Video'}
+                  </button>
+                </div>
+              </div>
+
+              <input
+                type="text"
+                value={customMediaUrl.startsWith('blob:') || customMediaUrl.startsWith('data:') ? (uploadedFileName || 'Local Uploaded File') : customMediaUrl}
+                onChange={(e) => { setUploadedMediaKind(''); setUploadedFileName(''); setCustomMediaUrl(e.target.value); setCustomMediaFailed(false); }}
+                placeholder="Or paste YouTube, Vimeo, Google Drive, .mp4, or image link..."
+              />
+            </div>
+
+            <div style={{ marginBottom: '1.25rem' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', fontWeight: 600, color: 'var(--muted)', marginBottom: '0.5rem' }}>
+                <Type size={14} /> Slideshow Font Style ({fonts.length} Fonts)
+              </label>
+              <div style={{ maxHeight: '175px', overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '0.45rem', paddingRight: '0.2rem' }}>
+                {fonts.map((f: any) => {
+                  const isSelected = slideFont.id === f.id;
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setSlideFont(f)}
+                      className={f.className}
+                      style={{
+                        padding: '0.5rem 0.7rem', borderRadius: '0.7rem',
+                        border: isSelected ? '1.5px solid var(--accent)' : '1px solid var(--border-outer)',
+                        background: isSelected ? 'var(--accent-soft)' : 'var(--surface-solid)',
+                        fontSize: '0.82rem', fontWeight: 600, textAlign: 'left',
+                        display: 'flex', alignItems: 'center', justifyContent: 'space-between'
+                      }}
+                    >
+                      <span>{f.name.split(' (')[0]}</span>
+                      {isSelected && <Check size={14} color="var(--accent)" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '1.5rem' }}>
+              <span style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--muted)' }}>Lyric Text Size</span>
+              <div className="liquid-pill" style={{ display: 'flex', padding: '0.2rem', borderRadius: '0.65rem' }}>
+                {(['normal', 'large'] as const).map((sz) => (
+                  <button
+                    key={sz}
+                    type="button"
+                    onClick={() => setFontSize(sz)}
+                    style={{
+                      padding: '0.3rem 0.75rem', borderRadius: '0.45rem', fontSize: '0.8rem', fontWeight: 500, textTransform: 'capitalize',
+                      background: fontSize === sz ? 'var(--surface-solid)' : 'transparent',
+                      color: fontSize === sz ? 'var(--ink)' : 'var(--muted)'
+                    }}
+                  >
+                    {sz}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
-        </aside>
+        )}
+
+        <button
+          type="button"
+          onClick={onClose}
+          style={{ width: '100%', padding: '0.7rem', borderRadius: '0.8rem', background: 'var(--accent)', color: 'var(--accent-text)', fontWeight: 600, fontSize: '0.875rem' }}
+        >
+          Done
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function SongModal({ title, song, setSong, onSubmit, onClose, submitLabel, maxLinesPerSlide = 4 }: any) {
+  const [fetching, setFetching] = useState(false);
+  const [fetchMsg, setFetchMsg] = useState('');
+
+  if (!song) return null;
+
+  const slideCount = song.lyrics
+    ? formatLyricsForSlides(song.lyrics, maxLinesPerSlide).split(/\n\s*\n/).filter(Boolean).length
+    : 0;
+
+  async function handleAutoFill() {
+    if (!song.title?.trim()) {
+      setFetchMsg('Enter a song title first.');
+      return;
+    }
+    setFetching(true);
+    setFetchMsg('');
+
+    try {
+      const result = await lookupSongMetadataAndLyrics(song.title, song.artist);
+
+      if (result.lyrics) {
+        const formatted = formatLyricsForSlides(result.lyrics, maxLinesPerSlide);
+        setSong({
+          ...song,
+          title: result.title || song.title,
+          artist: result.artist || song.artist || '',
+          ccliNumber: song.ccliNumber || result.ccliNumber || '',
+          copyright: song.copyright || result.copyright || '',
+          lyrics: formatted,
+        });
+        const ccliNote = result.ccliNumber ? ` • CCLI #${result.ccliNumber}` : '';
+        setFetchMsg(`Loaded "${result.title}"${ccliNote}`);
+      } else if (song.artist?.trim()) {
+        const artistEnc = encodeURIComponent(song.artist.trim());
+        const titleEnc = encodeURIComponent(song.title.trim());
+        const fallbackRes = await fetch(`https://lyrics.ovh{artistEnc}/${titleEnc}`);
+        const fallbackData = await fallbackRes.json();
+
+        if (fallbackData?.lyrics) {
+          const formatted = formatLyricsForSlides(fallbackData.lyrics, maxLinesPerSlide);
+          setSong({
+            ...song,
+            ccliNumber: song.ccliNumber || result.ccliNumber || '',
+            copyright: song.copyright || result.copyright || '',
+            lyrics: formatted,
+          });
+          setFetchMsg('Lyrics found and split into slides!');
+        } else {
+          setFetchMsg('No exact match found—check spelling or add artist.');
+        }
+      } else {
+        setFetchMsg('No match found—try adding the artist name.');
+      }
+    } catch {
+      setFetchMsg('Could not reach lyrics service—try again.');
+    } finally {
+      setFetching(false);
+    }
+  }
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 40, background: 'rgba(0,0,0,0.45)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
+      <div className="liquid-modal" style={{ borderRadius: '1.35rem', maxWidth: '500px', width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: '1.75rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+          <h2 className="font-display" style={{ fontSize: '1.25rem', fontWeight: 700 }}>{title}</h2>
+          <button onClick={onClose} style={{ color: 'var(--muted)' }}><X size={20} /></button>
+        </div>
+
+        <form onSubmit={onSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+          <input required placeholder="Song Title (e.g. Goodness of God)" value={song.title || ''} onChange={(e) => setSong({ ...song, title: e.target.value })} />
+
+          <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '0.65rem' }}>
+            <input placeholder="Artist (e.g. Bethel Music)" value={song.artist || ''} onChange={(e) => setSong({ ...song, artist: e.target.value })} />
+            <input placeholder="Key (e.g. G)" value={song.key || ''} onChange={(e) => setSong({ ...song, key: e.target.value })} />
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.6fr', gap: '0.65rem' }}>
+            <input
+              placeholder="CCLI # (optional, e.g. 7117726)"
+              value={song.ccliNumber || ''}
+              onChange={(e) => setSong({ ...song, ccliNumber: e.target.value })}
+            />
+            <input
+              placeholder="Copyright Tag (optional)"
+              value={song.copyright || ''}
+              onChange={(e) => setSong({ ...song, copyright: e.target.value })}
+            />
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <button
+                type="button"
+                onClick={handleAutoFill}
+                disabled={fetching}
+                style={{
+                  padding: '0.5rem 0.85rem', borderRadius: '0.7rem',
+                  background: 'var(--accent-soft)', color: 'var(--accent)',
+                  fontSize: '0.8rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.4rem'
+                }}
+              >
+                <Sparkles size={14} /> {fetching ? 'Searching...' : 'Auto-Fill Lyrics'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (!song.lyrics?.trim()) return;
+                  setSong({ ...song, lyrics: formatLyricsForSlides(song.lyrics, maxLinesPerSlide) });
+                  setFetchMsg(`Reorganized into ${maxLinesPerSlide}-line slides!`);
+                }}
+                style={{
+                  padding: '0.5rem 0.85rem', borderRadius: '0.7rem',
+                  border: '1px solid var(--border-outer)', background: 'var(--surface-solid)',
+                  color: 'var(--ink)', fontSize: '0.8rem', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '0.35rem'
+                }}
+              >
+                <Scissors size={13} /> Auto-Split ({slideCount} slides)
+              </button>
+            </div>
+
+            {fetchMsg && (
+              <span style={{ fontSize: '0.75rem', color: fetchMsg.startsWith('Loaded') || fetchMsg.startsWith('Lyrics') || fetchMsg.startsWith('Reorganized') ? '#16A34A' : 'var(--muted)' }}>
+                {fetchMsg}
+              </span>
+            )}
+          </div>
+
+          <textarea
+            rows={7}
+            required
+            placeholder="Click Auto-Fill Lyrics above or paste lyrics here (use [Verse 1], [Chorus], [Bridge] for jump pills)..."
+            value={song.lyrics || ''}
+            onChange={(e) => setSong({ ...song, lyrics: e.target.value })}
+          />
+
+          <button type="submit" style={{ width: '100%', padding: '0.7rem', borderRadius: '0.8rem', background: 'var(--accent)', color: 'var(--accent-text)', fontWeight: 600, fontSize: '0.875rem' }}>
+            {submitLabel}
+          </button>
+        </form>
+      </div>
+    </div>
+  );
+}
+
+const CUSTOM_SLIDE_TEMPLATES = [
+  { label: 'Countdown (5m)', heading: 'Service Begins In', body: '', isCountdown: true, durationSeconds: 300 },
+  { label: 'Communion', heading: 'Communion', body: 'This is My body, broken for you.\nDo this in remembrance of Me.\n\n1 Corinthians 11:24' },
+  { label: 'Welcome', heading: 'Welcome Home', body: 'We are so glad you are worshipping with us today!' },
+  { label: 'Offering', heading: 'Tithes and Offering', body: 'Thank you for your generosity and faithfulness.' },
+];
+
+export function SetlistModal({
+  modalTitle, isOpen, onClose, setlistTitle, setSetlistTitle,
+  songs, items, setItems, onSubmit, submitLabel, presets = []
+}: any) {
+  const [songFilter, setSongFilter] = useState('');
+  const [bibleRef, setBibleRef] = useState('');
+  const [bibleTrans, setBibleTrans] = useState<'web' | 'kjv' | 'asv' | 'bbe'>('web');
+  const [bibleLoading, setBibleLoading] = useState(false);
+  const [bibleStatus, setBibleStatus] = useState('');
+
+  const safeItems = Array.isArray(items) ? items : [];
+  if (!isOpen) return null;
+
+  async function handleAddBiblePassage() {
+    if (!bibleRef.trim()) {
+      setBibleStatus('Type a verse first (e.g. John 3:16-17)');
+      return;
+    }
+    setBibleLoading(true);
+    setBibleStatus('');
+    try {
+      const { referenceLabel, slides } = await fetchBibleSlides(bibleRef, bibleTrans, 380);
+      setItems([...safeItems, ...slides]);
+      setBibleRef('');
+      setBibleStatus(`Added ${slides.length} slide${slides.length === 1 ? '' : 's'} for ${referenceLabel}`);
+    } catch (err: any) {
+      setBibleStatus(err?.message || 'Could not load Bible verse.');
+    } finally {
+      setBibleLoading(false);
+    }
+  }
+
+  const isSongSelected = (songId: any) =>
+    safeItems.some((entry: any) => entry === songId || (entry && typeof entry === 'object' && entry.type === 'song' && entry.id === songId));
+
+  const getSongEntry = (songId: any) =>
+    safeItems.find((entry: any) => entry && typeof entry === 'object' && entry.type === 'song' && entry.id === songId);
+
+  const toggleSong = (songId: any) => {
+    if (isSongSelected(songId)) {
+      setItems(safeItems.filter((entry: any) => !(entry === songId || (entry && typeof entry === 'object' && entry.type === 'song' && entry.id === songId))));
+    } else {
+      setItems([...safeItems, { type: 'song', id: songId, bgId: '' }]);
+    }
+  };
+
+  const updateSongEntry = (songId: any, patch: Record<string, any>) => {
+    setItems(safeItems.map((entry: any) => {
+      if (entry === songId) return { type: 'song', id: songId, bgId: '', ...patch };
+      if (entry && typeof entry === 'object' && entry.type === 'song' && entry.id === songId) {
+        return { ...entry, ...patch };
+      }
+      return entry;
+    }));
+  };
+
+  const moveItem = (index: number, dir: -1 | 1) => {
+    const target = index + dir;
+    if (target < 0 || target >= safeItems.length) return;
+    const copy = [...safeItems];
+    const tmp = copy[index];
+    copy[index] = copy[target];
+    copy[target] = tmp;
+    setItems(copy);
+  };
+
+  const matchingSongs = songs.filter((s: any) =>
+    (s.title || '').toLowerCase().includes(songFilter.toLowerCase()) ||
+    (s.artist || '').toLowerCase().includes(songFilter.toLowerCase())
+  );
+
+  return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 40, background: 'rgba(0,0,0,0.45)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem' }}>
+      <div className="liquid-modal" style={{ borderRadius: '1.35rem', maxWidth: '610px', width: '100%', maxHeight: '90vh', overflowY: 'auto', padding: '1.75rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
+          <h2 className="font-display" style={{ fontSize: '1.25rem', fontWeight: 700 }}>{modalTitle}</h2>
+          <button onClick={onClose} style={{ color: 'var(--muted)' }}><X size={20} /></button>
+        </div>
+
+        <form onSubmit={onSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
+          <input required placeholder="Service Name (e.g. Sunday Morning)" value={setlistTitle} onChange={(e) => setSetlistTitle(e.target.value)} />
+
+          <div style={{ padding: '0.8rem', borderRadius: '0.85rem', border: '1px solid var(--border-outer)', background: 'var(--surface-subtle)', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <BookOpen size={14} color="var(--accent)" /> Bible Scripture Slide Generator
+              </label>
+              {bibleStatus && (
+                <span style={{ fontSize: '0.72rem', fontWeight: 600, color: bibleStatus.startsWith('Added') ? '#16A34A' : '#EF4444' }}>
+                  {bibleStatus}
+                </span>
+              )}
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr auto auto', gap: '0.45rem' }}>
+              <input
+                type="text"
+                placeholder="e.g. Psalm 23 or John 3:16-17"
+                value={bibleRef}
+                onChange={(e) => setBibleRef(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddBiblePassage();
+                  }
+                }}
+                style={{ padding: '0.45rem 0.75rem', fontSize: '0.82rem' }}
+              />
+              <select
+                value={bibleTrans}
+                onChange={(e) => setBibleTrans(e.target.value as any)}
+                style={{ width: 'auto', padding: '0.45rem 0.6rem', fontSize: '0.8rem' }}
+              >
+                <option value="web">WEB</option>
+                <option value="kjv">KJV</option>
+                <option value="asv">ASV</option>
+                <option value="bbe">BBE</option>
+              </select>
+              <button
+                type="button"
+                onClick={handleAddBiblePassage}
+                disabled={bibleLoading}
+                style={{
+                  padding: '0.45rem 0.85rem', borderRadius: '0.75rem',
+                  background: 'var(--accent)', color: 'var(--accent-text)',
+                  fontSize: '0.8rem', fontWeight: 600, whiteSpace: 'nowrap'
+                }}
+              >
+                {bibleLoading ? 'Fetching...' : '+ Add Verse'}
+              </button>
+            </div>
+          </div>
+
+          <div>
+            <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 600, color: 'var(--muted)', marginBottom: '0.4rem' }}>
+              Songs, Backgrounds & Backing Tracks
+            </label>
+
+            <div style={{ position: 'relative', marginBottom: '0.5rem' }}>
+              <Search size={14} color="var(--muted)" style={{ position: 'absolute', left: '0.85rem', top: '50%', transform: 'translateY(-50%)' }} />
+              <input
+                type="text"
+                placeholder="Search songs to add..."
+                value={songFilter}
+                onChange={(e) => setSongFilter(e.target.value)}
+                style={{ paddingLeft: '2.25rem', paddingTop: '0.5rem', paddingBottom: '0.5rem', fontSize: '0.825rem' }}
+              />
+            </div>
+
+            <div style={{ maxHeight: '190px', overflowY: 'auto', border: '1px solid var(--border-outer)', borderRadius: '0.8rem', background: 'var(--surface-solid)' }}>
+              {matchingSongs.length === 0 ? (
+                <div style={{ padding: '1rem', textAlign: 'center', fontSize: '0.8rem', color: 'var(--muted)' }}>No matching songs found.</div>
+              ) : (
+                matchingSongs.map((song: any) => {
+                  const checked = isSongSelected(song.id);
+                  const entry = getSongEntry(song.id);
+                  return (
+                    <div key={song.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.45rem', padding: '0.55rem 0.85rem', borderBottom: '1px solid var(--border-outer)', flexWrap: 'wrap' }}>
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', cursor: 'pointer', fontSize: '0.85rem', flex: 1 }}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          style={{ width: 'auto' }}
+                          onChange={() => toggleSong(song.id)}
+                        />
+                        <span style={{ fontWeight: 500 }}>{song.title}</span>
+                      </label>
+
+                      {checked && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                          <label
+                            title="Attach audio / pad to play when this song starts"
+                            style={{
+                              padding: '0.28rem 0.5rem',
+                              borderRadius: '0.45rem',
+                              fontSize: '0.72rem',
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                              background: entry?.audioName ? 'rgba(22,163,74,0.14)' : 'var(--accent-soft)',
+                              color: entry?.audioName ? '#16A34A' : 'var(--accent)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '0.25rem',
+                            }}
+                          >
+                            <Music size={12} />
+                            {entry?.audioName ? entry.audioName.slice(0, 10) : 'Audio'}
+                            <input
+                              type="file"
+                              accept="audio/*"
+                              style={{ display: 'none' }}
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                updateSongEntry(song.id, {
+                                  audioUrl: URL.createObjectURL(file),
+                                  audioName: file.name,
+                                });
+                              }}
+                            />
+                          </label>
+
+                          <select
+                            value={entry?.bgId || ''}
+                            onChange={(e) => updateSongEntry(song.id, { bgId: e.target.value })}
+                            style={{ width: 'auto', padding: '0.3rem 0.55rem', fontSize: '0.75rem', borderRadius: '0.5rem' }}
+                          >
+                            <option value="">Default Theme</option>
+                            {presets.map((p: any) => (
+                              <option key={p.id} value={p.id}>{p.name}</option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+
+          <div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.45rem', flexWrap: 'wrap', gap: '0.4rem' }}>
+              <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--muted)' }}>Custom Slides (Canva Designer), Bible & Countdown</label>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                {CUSTOM_SLIDE_TEMPLATES.map((tpl) => (
+                  <button
+                    key={tpl.label}
+                    type="button"
+                    onClick={() => setItems([...safeItems, { type: 'custom', ...tpl, position: 'center', bgId: '' }])}
+                    style={{ fontSize: '0.72rem', fontWeight: 600, padding: '0.25rem 0.55rem', borderRadius: '0.45rem', background: 'var(--accent-soft)', color: 'var(--accent)' }}
+                  >
+                    + {tpl.label}
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  onClick={() => setItems([...safeItems, { type: 'custom', heading: '', body: '', position: 'center', bgId: '' }])}
+                  style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--ink)', padding: '0.25rem 0.55rem', borderRadius: '0.45rem', border: '1px solid var(--border-outer)', display: 'flex', alignItems: 'center', gap: '0.2rem' }}
+                >
+                  <Plus size={12} /> Blank Slide
+                </button>
+              </div>
+            </div>
+
+            {safeItems.map((entry: any, idx: number) => {
+              if (!entry || typeof entry !== 'object' || entry.type !== 'custom') return null;
+              return (
+                <div key={idx} style={{ padding: '0.75rem', borderRadius: '0.8rem', border: '1px solid var(--border-outer)', background: 'var(--surface-solid)', marginBottom: '0.6rem', display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--muted)' }}>
+                      #{idx + 1} {entry.isCountdown ? 'Countdown Slide' : (entry.heading || 'Custom Slide')}
+                    </span>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                      <select
+                        value={entry.bgId || ''}
+                        onChange={(e) => {
+                          const copy = [...safeItems];
+                          copy[idx] = { ...copy[idx], bgId: e.target.value };
+                          setItems(copy);
+                        }}
+                        style={{ width: 'auto', padding: '0.25rem 0.45rem', fontSize: '0.72rem', borderRadius: '0.45rem' }}
+                      >
+                        {(entry.originalBgUrl || entry.originalBgColor) && (
+                          <option value="pptx-original">Original PPTX Background</option>
+                        )}
+                        <option value="">Default Theme</option>
+                        {presets.map((p: any) => (
+                          <option key={p.id} value={p.id}>{p.name}</option>
+                        ))}
+                      </select>
+
+                      <button type="button" onClick={() => moveItem(idx, -1)} disabled={idx === 0} style={{ padding: '0.2rem', opacity: idx === 0 ? 0.3 : 1 }}>Up</button>
+                      <button type="button" onClick={() => moveItem(idx, 1)} disabled={idx === safeItems.length - 1} style={{ padding: '0.2rem', opacity: idx === safeItems.length - 1 ? 0.3 : 1 }}>Down</button>
+                      <button type="button" onClick={() => setItems(safeItems.filter((_: any, i: number) => i !== idx))} style={{ color: '#EF4444' }}>
+                        <X size={14} />
+                      </button>
+                    </div>
+                  </div>
+
+                  {entry.isCountdown ? (
+                    <>
+                      <input
+                        placeholder="Countdown Label (e.g. Service Begins In)"
+                        value={entry.heading || ''}
+                        onChange={(e) => {
+                          const copy = [...safeItems];
+                          copy[idx] = { ...copy[idx], heading: e.target.value };
+                          setItems(copy);
+                        }}
+                      />
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        <span style={{ fontSize: '0.78rem', color: 'var(--muted)' }}>Duration (minutes):</span>
+                        <input
+                          type="number"
+                          min={1}
+                          max={60}
+                          value={Math.round((entry.durationSeconds || 300) / 60)}
+                          onChange={(e) => {
+                            const mins = Math.max(1, Number(e.target.value) || 5);
+                            const copy = [...safeItems];
+                            copy[idx] = { ...copy[idx], durationSeconds: mins * 60 };
+                            setItems(copy);
+                          }}
+                          style={{ width: '80px', padding: '0.35rem 0.55rem' }}
+                        />
+                      </div>
+                    </>
+                  ) : (
+                    <CustomSlideEditor
+                      entry={entry}
+                      onChange={(updatedEntry) => {
+                        const copy = [...safeItems];
+                        copy[idx] = updatedEntry;
+                        setItems(copy);
+                      }}
+                    />
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          <button type="submit" style={{ width: '100%', padding: '0.7rem', borderRadius: '0.8rem', background: 'var(--accent)', color: 'var(--accent-text)', fontWeight: 600, fontSize: '0.875rem' }}>
+            {submitLabel}
+          </button>
+        </form>
       </div>
     </div>
   );
