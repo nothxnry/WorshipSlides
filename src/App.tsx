@@ -8,6 +8,13 @@ import { SettingsModal, SongModal, SetlistModal, formatLyricsForSlides } from '.
 import { SetlistsView, SongsView } from './Views';
 import { Presenter } from './Presenter';
 import { parseCustomMedia } from './mediaHelper';
+import {
+  logProjectedSongs,
+  getSongLicenses,
+  setSongLicense,
+  syncLicensesFromSongs,
+  syncProjectionHistoryFromCloud,
+} from './historyHelper';
 import { logProjectedSongs, getSongLicenses, setSongLicense } from './historyHelper';
 import { parsePptxFile, downloadAsPptx } from './pptxHelper';
 import { splitLyricsWithSections } from './sectionHelper';
