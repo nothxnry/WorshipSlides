@@ -773,6 +773,65 @@ export function SongModal({ title, song, setSong, onSubmit, onClose, submitLabel
               >
                 <Scissors size={13} /> Auto-Split ({slideCount} slides)
               </button>
+                            <label
+                style={{
+                  padding: '0.5rem 0.85rem', borderRadius: '0.7rem',
+                  border: '1px solid var(--border-outer)', background: 'var(--surface-solid)',
+                  color: 'var(--ink)', fontSize: '0.8rem', fontWeight: 500, cursor: 'pointer',
+                  display: 'inline-flex', alignItems: 'center', gap: '0.35rem'
+                }}
+              >
+                Import .cho
+                <input
+                  type="file"
+                  accept=".cho,.chordpro,.txt"
+                  style={{ display: 'none' }}
+                  onChange={async (e) => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    const raw = await f.text();
+                    const parsed = parseChordProFileText(raw);
+                    setSong({
+                      ...song,
+                      title: parsed.title || song.title || f.name.replace(/\.[^.]+$/, ''),
+                      artist: parsed.artist || song.artist || '',
+                      key: parsed.key || song.key || '',
+                      ccliNumber: parsed.ccliNumber || song.ccliNumber || '',
+                      copyright: parsed.copyright || song.copyright || '',
+                      lyrics: formatLyricsForSlides(parsed.lyrics, maxLinesPerSlide),
+                    });
+                    setFetchMsg(`Loaded ChordPro file${parsed.key ? ` (Key: ${parsed.key})` : ''}!`);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (!song.key?.trim()) {
+                    setFetchMsg('Enter a target Key (e.g. G, C, D) first!');
+                    return;
+                  }
+                  if (!hasChordProMarkup(song.lyrics || '')) {
+                    setFetchMsg('Paste ChordPro [G] lyrics or click "Import .cho" first.');
+                    return;
+                  }
+                  const fromKey = detectFirstChordKey(song.lyrics || '');
+                  if (!fromKey) return;
+                  const transposed = transposeChordProLyrics(song.lyrics, fromKey, song.key);
+                  setSong({ ...song, lyrics: transposed });
+                  setFetchMsg(`Transposed chords to ${song.key.trim().toUpperCase()}!`);
+                }}
+                style={{
+                  padding: '0.5rem 0.85rem', borderRadius: '0.7rem',
+                  border: '1px solid rgba(245,158,11,0.4)', background: 'rgba(245,158,11,0.14)',
+                  color: '#D97706', fontSize: '0.8rem', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '0.35rem'
+                }}
+              >
+                Transpose ({song.key?.trim() || 'Key'})
+              </button>
+
                           <button
                 type="button"
                       onClick={async () => {
