@@ -11,6 +11,11 @@ import {
   detectFirstChordKey,
   transposeChordProLyrics,
   parseChordProFileText,
+  getSavedGeminiApiKey,
+  setSavedGeminiApiKey,
+  generateAiChordsForSong,
+} from './chordHelper';
+
 } from './chordHelper';
 
 export function formatLyricsForSlides(raw: string, maxLines = 4): string {
