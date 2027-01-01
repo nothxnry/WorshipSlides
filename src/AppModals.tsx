@@ -12,7 +12,6 @@ export function formatLyricsForSlides(raw: string, maxLines = 4): string {
   const cleaned = raw
     .split('\r\n')
     .join('\n')
-    .replace(/\[[^\]]+\]/g, '\n')
     .trim();
 
   const blocks = cleaned
