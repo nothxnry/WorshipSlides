@@ -492,28 +492,30 @@ export default function App() {
         title: song.title,
         subtitle: song.artist || '',
         isTitleSlide: true,
+        sectionLabel: 'Title',
+        sectionColor: '#3B82F6',
         bgId: effectiveBgId,
         ccliNumber,
         copyright,
       });
     }
-    const formatted = formatLyricsForSlides(song.lyrics || '', maxLinesPerSlide);
-    formatted
-      .split('\n\n')
-      .map((s: string) => s.trim())
-      .filter(Boolean)
-      .forEach((stanza: string) => {
-        slides.push({
-          title: song.title,
-          text: stanza,
-          isTitleSlide: false,
-          bgId: effectiveBgId,
-          ccliNumber,
-          copyright,
-        });
+
+    const parsedSlides = splitLyricsWithSections(song.lyrics || '', maxLinesPerSlide);
+    parsedSlides.forEach((p) => {
+      slides.push({
+        title: song.title,
+        text: p.text,
+        sectionLabel: p.sectionLabel,
+        sectionColor: p.sectionColor,
+        isTitleSlide: false,
+        bgId: effectiveBgId,
+        ccliNumber,
+        copyright,
       });
+    });
     return slides;
   }
+
 
   function startPresentationFromSetlist(setlistItem: any) {
     const slides: any[] = [];
