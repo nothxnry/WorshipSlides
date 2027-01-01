@@ -15,10 +15,9 @@ import {
   syncLicensesFromSongs,
   syncProjectionHistoryFromCloud,
 } from './historyHelper';
-import { logProjectedSongs, getSongLicenses, setSongLicense } from './historyHelper';
 import { parsePptxFile, downloadAsPptx } from './pptxHelper';
-import { splitLyricsWithSections } from './sectionHelper';
 import { WORSHIP_FONTS } from './fonts';
+import { splitLyricsWithSections } from './sectionHelper';
 import { Music, ListMusic, Settings, LogOut, Sun, Moon, Download } from 'lucide-react';
 // @ts-ignore
 import pkg from '../package.json';
@@ -188,6 +187,37 @@ export default function App() {
   }, [showCcliFooter, churchCcliLicense]);
 
   useEffect(() => {
+    const userId = session?.user?.id;
+    if (!userId) return;
+    const t = setTimeout(() => {
+      supabase
+        .from('church_settings')
+        .upsert({
+          user_id: userId,
+          church_ccli_license: churchCcliLicense,
+          show_ccli_footer: showCcliFooter,
+          default_bg_id: selectedBg?.id || 'rain',
+          slide_font_id: slideFont?.id || 'jost',
+          max_lines_per_slide: maxLinesPerSlide,
+          show_title_slides: showTitleSlides,
+          fade_enabled: fadeEnabled,
+          updated_at: new Date().toISOString(),
+        })
+        .then(() => {});
+    }, 600);
+    return () => clearTimeout(t);
+  }, [
+    session?.user?.id,
+    churchCcliLicense,
+    showCcliFooter,
+    selectedBg?.id,
+    slideFont?.id,
+    maxLinesPerSlide,
+    showTitleSlides,
+    fadeEnabled,
+  ]);
+
+  useEffect(() => {
     supabase.auth.getSession().then((res: any) => setSession(res?.data?.session || null));
     const { data: { subscription } } = supabase.auth.onAuthStateChange((ev: any, s: any) => {
       setSession(s);
@@ -218,6 +248,7 @@ export default function App() {
     const updated = { ...songBgMap, [songId]: bgId };
     setSongBgMap(updated);
     localStorage.setItem('ws_song_bgs', JSON.stringify(updated));
+    supabase.from('songs').update({ default_bg_id: bgId }).eq('id', songId).then(() => {});
   }
 
   async function handleChangeSetlistItemBg(setlistItem: any, itemIdx: number, bgId: string) {
@@ -235,19 +266,50 @@ export default function App() {
   }
 
   async function fetchData() {
+    const userId = session?.user?.id;
     const { data: songsData } = await supabase.from('songs').select('*').order('created_at', { ascending: false });
     const { data: setlistData } = await supabase.from('setlist').select('*').order('created_at', { ascending: false });
     if (songsData) {
       setSongs(songsData);
       localStorage.setItem('ws_cache_songs', JSON.stringify(songsData));
+      syncLicensesFromSongs(songsData);
+
+      const bgUpdates: Record<string, string> = { ...songBgMap };
+      songsData.forEach((s: any) => {
+        if (s.default_bg_id) bgUpdates[s.id] = s.default_bg_id;
+      });
+      setSongBgMap(bgUpdates);
+      localStorage.setItem('ws_song_bgs', JSON.stringify(bgUpdates));
     }
     if (setlistData) {
       setSetlists(setlistData);
       localStorage.setItem('ws_cache_setlists', JSON.stringify(setlistData));
     }
+    if (userId) {
+      syncProjectionHistoryFromCloud(userId);
+      const { data: cfg } = await supabase
+        .from('church_settings')
+        .select('*')
+        .eq('user_id', userId)
+        .maybeSingle();
+      if (cfg) {
+        if (typeof cfg.church_ccli_license === 'string') setChurchCcliLicense(cfg.church_ccli_license);
+        if (typeof cfg.show_ccli_footer === 'boolean') setShowCcliFooter(cfg.show_ccli_footer);
+        if (typeof cfg.max_lines_per_slide === 'number') setMaxLinesPerSlide(cfg.max_lines_per_slide);
+        if (typeof cfg.show_title_slides === 'boolean') setShowTitleSlides(cfg.show_title_slides);
+        if (typeof cfg.fade_enabled === 'boolean') setFadeEnabled(cfg.fade_enabled);
+        if (cfg.default_bg_id) {
+          const foundBg = PRESET_BACKGROUNDS.find((b) => b.id === cfg.default_bg_id);
+          if (foundBg) setSelectedBg(foundBg);
+        }
+        if (cfg.slide_font_id) {
+          const foundFont = SLIDE_FONTS.find((f) => f.id === cfg.slide_font_id);
+          if (foundFont) setSlideFont(foundFont);
+        }
+      }
+    }
   }
-
-  async function handleAuth(e: React.FormEvent) {
+    async function handleAuth(e: React.FormEvent) {
     e.preventDefault();
     setAuthError('');
     setAuthNotice('');
@@ -302,6 +364,9 @@ export default function App() {
       artist: newSong.artist,
       key: newSong.key,
       lyrics: formatLyricsForSlides(newSong.lyrics, maxLinesPerSlide),
+      ccli_number: newSong.ccliNumber || '',
+      copyright: newSong.copyright || '',
+      user_id: session?.user?.id,
     }]).select();
 
     if (!error) {
@@ -331,6 +396,8 @@ export default function App() {
       artist: editingSong.artist,
       key: editingSong.key,
       lyrics: formatLyricsForSlides(editingSong.lyrics, maxLinesPerSlide),
+      ccli_number: editingSong.ccliNumber || '',
+      copyright: editingSong.copyright || '',
     }).eq('id', editingSong.id);
 
     if (!error) {
@@ -357,6 +424,7 @@ export default function App() {
     const { error } = await supabase.from('setlist').insert([{
       title: newSetlistTitle,
       song_ids: newSetlistItems,
+      user_id: session?.user?.id,
     }]);
     if (!error) {
       setShowNewSetlist(false);
@@ -410,6 +478,7 @@ export default function App() {
       const { error } = await supabase.from('setlist').insert([{
         title: deckName,
         song_ids: customItems,
+        user_id: session?.user?.id,
       }]);
       if (!error) {
         fetchData();
@@ -487,10 +556,10 @@ export default function App() {
   }
 
   function buildSlidesForSong(song: any, bgId = '') {
-    const effectiveBgId = bgId || songBgMap[song.id] || '';
+    const effectiveBgId = bgId || songBgMap[song.id] || song.default_bg_id || '';
     const licenses = getSongLicenses();
     const meta = licenses[song.id] || licenses[song.title] || {};
-    const ccliNumber = song.ccliNumber || meta.ccliNumber || '';
+    const ccliNumber = song.ccli_number || song.ccliNumber || meta.ccliNumber || '';
     const copyright = song.copyright || meta.copyright || '';
 
     const slides: any[] = [];
@@ -522,7 +591,6 @@ export default function App() {
     });
     return slides;
   }
-
 
   function startPresentationFromSetlist(setlistItem: any) {
     const slides: any[] = [];
@@ -565,7 +633,7 @@ export default function App() {
 
     if (slides.length > 0) {
       if (recordHistory && projectedSongs.length > 0) {
-        logProjectedSongs(projectedSongs, setlistItem.title);
+        logProjectedSongs(projectedSongs, setlistItem.title, session?.user?.id);
       }
       setCurrentSlideIdx(0);
       setPresentingSlides(slides);
@@ -578,7 +646,7 @@ export default function App() {
     const slides = buildSlidesForSong(song, songBgMap[song.id] || '');
     if (slides.length > 0) {
       if (recordHistory) {
-        logProjectedSongs([song], 'Single Song');
+        logProjectedSongs([song], 'Single Song', session?.user?.id);
       }
       setCurrentSlideIdx(0);
       setPresentingSlides(slides);
@@ -945,7 +1013,11 @@ export default function App() {
             setOpenMenuSetlistId={setOpenMenuSetlistId}
             onEditSong={(song: any) => {
               const meta = getSongLicenses()[song.id] || getSongLicenses()[song.title] || {};
-              setEditingSong({ ...song, ccliNumber: meta.ccliNumber || '', copyright: meta.copyright || '' });
+              setEditingSong({
+                ...song,
+                ccliNumber: song.ccli_number || meta.ccliNumber || '',
+                copyright: song.copyright || meta.copyright || '',
+              });
             }}
             onDeleteSong={handleDeleteSong}
             presets={PRESET_BACKGROUNDS}
@@ -1045,3 +1117,4 @@ export default function App() {
     </div>
   );
 }
+
