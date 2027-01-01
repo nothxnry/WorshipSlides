@@ -4,19 +4,22 @@ export interface ParsedSectionSlide {
   text: string;
 }
 
+const SINGLE_CHORD_LINE_REGEX = /^\[([A-G][#b]?(?:m|maj|min|sus|dim|aug|add)?[0-9]*(?:\/[A-G][#b]?)?)\]$/;
+
 export function getSectionBadgeColor(label: string): string {
   const lower = (label || '').toLowerCase();
-  if (lower.includes('chorus') && !lower.includes('pre')) return '#10B981'; // Emerald Green
-  if (lower.includes('pre-chorus') || lower.includes('pre chorus')) return '#F59E0B'; // Amber
-  if (lower.includes('bridge')) return '#8B5CF6'; // Purple
-  if (lower.includes('tag') || lower.includes('outro') || lower.includes('ending')) return '#EC4899'; // Pink
-  if (lower.includes('intro') || lower.includes('instrumental')) return '#06B6D4'; // Cyan
-  return '#3B82F6'; // Royal Blue (Verse)
+  if (lower.includes('chorus') && !lower.includes('pre')) return '#10B981';
+  if (lower.includes('pre-chorus') || lower.includes('pre chorus')) return '#F59E0B';
+  if (lower.includes('bridge')) return '#8B5CF6';
+  if (lower.includes('tag') || lower.includes('outro') || lower.includes('ending')) return '#EC4899';
+  if (lower.includes('intro') || lower.includes('instrumental')) return '#06B6D4';
+  return '#3B82F6';
 }
 
 function normalizeStanzaForMatch(lines: string[]): string {
   return lines
     .join(' ')
+    .replace(/\[[^\]]+\]/g, '')
     .toLowerCase()
     .replace(/[^a-z0-9\s]/g, '')
     .replace(/\s+/g, ' ')
@@ -42,8 +45,8 @@ export function splitLyricsWithSections(raw: string, maxLines = 4): ParsedSectio
 
   for (const line of lines) {
     const trimmed = line.trim();
-    // Match [Verse 1], [Chorus], or "Chorus:" / "Verse 1:" on its own line
-    const bracketMatch = trimmed.match(/^\[([^\]]+)\]$/);
+    const isSingleChord = SINGLE_CHORD_LINE_REGEX.test(trimmed);
+    const bracketMatch = !isSingleChord ? trimmed.match(/^\[([^\]]+)\]$/) : null;
     const colonMatch = trimmed.match(/^(verse\s*\d*|chorus|pre-?chorus|bridge|tag|outro|intro)\s*:?$/i);
 
     if (bracketMatch || colonMatch) {
@@ -65,8 +68,6 @@ export function splitLyricsWithSections(raw: string, maxLines = 4): ParsedSectio
   }
   flushGroup();
 
-  // Smart auto-detection for stanzas without explicit [Section] headers:
-  // Any stanza that repeats 2+ times is automatically identified as the Chorus!
   const freqMap = new Map<string, number>();
   groups.forEach((g) => {
     if (!g.explicit) {
