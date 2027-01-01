@@ -10,6 +10,7 @@ import { Presenter } from './Presenter';
 import { parseCustomMedia } from './mediaHelper';
 import { logProjectedSongs, getSongLicenses, setSongLicense } from './historyHelper';
 import { parsePptxFile, downloadAsPptx } from './pptxHelper';
+import { splitLyricsWithSections } from './sectionHelper';
 import { WORSHIP_FONTS } from './fonts';
 import { Music, ListMusic, Settings, LogOut, Sun, Moon, Download } from 'lucide-react';
 // @ts-ignore
