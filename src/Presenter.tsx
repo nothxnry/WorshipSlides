@@ -51,13 +51,17 @@ export function Presenter({
   const [projectorConnected, setProjectorConnected] = useState(false);
   const [stageConnected, setStageConnected] = useState(false);
   const [liveBgOverride, setLiveBgOverride] = useState<string>("");
+  const [liveCustomMedia, setLiveCustomMedia] = useState<{
+    url: string;
+    kind: "image" | "video";
+    name: string;
+  } | null>(null);
   const [outputMode, setOutputMode] = useState<OutputMode>("fullscreen");
 
   const [autoLoopActive, setAutoLoopActive] = useState<boolean>(false);
   const [autoLoopSeconds, setAutoLoopSeconds] = useState<number>(8);
   const [showShortcuts, setShowShortcuts] = useState<boolean>(false);
   const [midiDeviceCount, setMidiDeviceCount] = useState<number>(0);
-
 
   const [quickInput, setQuickInput] = useState<string>("");
   const [quickSlides, setQuickSlides] = useState<any[] | null>(null);
@@ -91,7 +95,6 @@ export function Presenter({
     return () => clearTimeout(t);
   }, [currentIdx, fadeEnabled]);
 
-  // Auto-Advance Loop for Pre-Service Announcements / Custom Slides
   useEffect(() => {
     if (!autoLoopActive || slides.length <= 1) return;
     const interval = setInterval(() => {
@@ -100,7 +103,6 @@ export function Presenter({
         const isLoopable = (s: any) => Boolean(s?.isCustomSlide && !s?.isCountdown);
 
         if (isLoopable(cur)) {
-          // Find the start & end of this contiguous announcement block
           let start = prev;
           while (start > 0 && isLoopable(slides[start - 1])) start--;
           let end = prev;
@@ -110,7 +112,6 @@ export function Presenter({
             return prev >= end ? start : prev + 1;
           }
         }
-        // Fallback: cycle all slides if user toggled loop on general slides
         return prev >= slides.length - 1 ? 0 : prev + 1;
       });
     }, autoLoopSeconds * 1000);
@@ -155,29 +156,43 @@ export function Presenter({
   }, [displayedSlide?.isCountdown, displayedSlide?.durationSeconds, visibleIdx]);
 
   function resolveSlideBg(targetSlide: any) {
+    if (liveCustomMedia?.url) {
+      return {
+        mode: "custom" as const,
+        url: liveCustomMedia.url,
+        kind: liveCustomMedia.kind,
+      };
+    }
     if (liveBgOverride) {
       const found = presets.find((p: any) => p.id === liveBgOverride);
-      if (found) return { mode: "preset", preset: found };
+      if (found) return { mode: "preset" as const, preset: found };
+    }
+    if (targetSlide?.customBgUrl) {
+      return {
+        mode: "custom" as const,
+        url: targetSlide.customBgUrl,
+        kind: undefined,
+      };
     }
     if (
       targetSlide?.bgId === "pptx-original" &&
       (targetSlide.originalBgUrl || targetSlide.originalBgColor)
     ) {
       return {
-        mode: "pptx",
+        mode: "pptx" as const,
         url: targetSlide.originalBgUrl,
         color: targetSlide.originalBgColor || "#0F172A",
       };
     }
     if (targetSlide?.bgId && targetSlide.bgId !== "pptx-original") {
       const found = presets.find((p: any) => p.id === targetSlide.bgId);
-      if (found) return { mode: "preset", preset: found };
+      if (found) return { mode: "preset" as const, preset: found };
     }
     const trimmed = (customMediaUrl || "").trim();
     if (trimmed.length > 0 && !customMediaFailed) {
-      return { mode: "custom", url: trimmed };
+      return { mode: "custom" as const, url: trimmed, kind: uploadedMediaKind || undefined };
     }
-    return { mode: "preset", preset: defaultBg };
+    return { mode: "preset" as const, preset: defaultBg };
   }
 
   const activeBgInfo = resolveSlideBg(displayedSlide);
@@ -380,7 +395,7 @@ export function Presenter({
     const parsedMedia = isBroadcast
       ? { kind: "none" as const, src: "" }
       : bgInfo.mode === "custom"
-      ? parseCustomMedia(bgInfo.url, uploadedMediaKind)
+      ? parseCustomMedia(bgInfo.url, (bgInfo as any).kind || uploadedMediaKind)
       : bgInfo.mode === "pptx" && bgInfo.url
       ? { kind: "image" as const, src: bgInfo.url }
       : { kind: "none" as const, src: "" };
@@ -600,7 +615,7 @@ export function Presenter({
         setIsBlackout((b) => !b);
       } else if (e.key.toLowerCase() === "c") {
         setIsCleared((c) => !c);
-          } else if (e.key.toLowerCase() === "l") {
+      } else if (e.key.toLowerCase() === "l") {
         setOutputMode((m) => (m === "lower-third" ? "fullscreen" : "lower-third"));
       } else if (e.key === "?" || e.key === "/") {
         e.preventDefault();
@@ -613,11 +628,10 @@ export function Presenter({
         }
       }
     };
-
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [slides.length, setCurrentIdx, onClose, activeSongSections]);
-  // Stream Deck & WebMIDI Foot-Pedal Listener
+  }, [slides.length, setCurrentIdx, onClose, activeSongSections, showShortcuts]);
+
   useEffect(() => {
     const nav = navigator as any;
     if (!nav.requestMIDIAccess) return;
@@ -628,7 +642,6 @@ export function Presenter({
       const [status, data1, data2] = msg.data || [];
       const cmd = status & 0xf0;
 
-      // Note On (0x90 with velocity > 0)
       if (cmd === 0x90 && data2 > 0) {
         if (data1 === 60) {
           setAutoLoopActive(false);
@@ -649,7 +662,6 @@ export function Presenter({
         }
       }
 
-      // Control Change (0xB0 with value >= 64) - standard foot pedals
       if (cmd === 0xb0 && data2 >= 64) {
         if (data1 === 64 || data1 === 20) {
           setAutoLoopActive(false);
@@ -664,7 +676,6 @@ export function Presenter({
         }
       }
 
-      // Program Change (0xC0)
       if (cmd === 0xc0) {
         if (data1 === 0) {
           setAutoLoopActive(false);
@@ -688,9 +699,7 @@ export function Presenter({
       midiAccessObj = access;
       bindInputs(access);
       access.onstatechange = () => bindInputs(access);
-    }).catch(() => {
-      // Browser denied or no MIDI hardware
-    });
+    }).catch(() => {});
 
     return () => {
       if (midiAccessObj) {
@@ -1093,30 +1102,30 @@ export function Presenter({
 
       {/* TOP MASTER TOOLBAR */}
       <header style={{ height: "56px", padding: "0 1.15rem", borderBottom: "1px solid rgba(255,255,255,0.1)", background: "rgba(15, 23, 42, 0.72)", backdropFilter: "blur(24px) saturate(180%)", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.75rem", flexShrink: 0 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "0.65rem" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "0.5rem" }}>
           <span className="font-display" style={{ fontWeight: 700, fontSize: "1rem", color: "#fff" }}>Live Control Deck</span>
           <span style={{ fontSize: "0.74rem", fontWeight: 600, padding: "0.2rem 0.6rem", borderRadius: "999px", background: "rgba(255,255,255,0.08)", border: "1px solid rgba(255,255,255,0.1)", color: "#CBD5E1" }}>
             {currentIdx + 1} / {slides.length}
           </span>
-                 {midiDeviceCount > 0 && (
-         <span
-           title={`${midiDeviceCount} MIDI / Stream Deck device connected`}
-           style={{
-             fontSize: "0.7rem",
-             fontWeight: 700,
-             padding: "0.2rem 0.55rem",
-             borderRadius: "999px",
-             background: "rgba(16, 185, 129, 0.18)",
-             border: "1px solid rgba(16, 185, 129, 0.45)",
-             color: "#6EE7B7",
-           }}
-         >
-           MIDI Ready ({midiDeviceCount})
-         </span>
-       )}
-       </div>
+          {midiDeviceCount > 0 && (
+            <span
+              title={`${midiDeviceCount} MIDI / Stream Deck device connected`}
+              style={{
+                fontSize: "0.7rem",
+                fontWeight: 700,
+                padding: "0.2rem 0.55rem",
+                borderRadius: "999px",
+                background: "rgba(16, 185, 129, 0.18)",
+                border: "1px solid rgba(16, 185, 129, 0.45)",
+                color: "#6EE7B7",
+              }}
+            >
+              MIDI Ready ({midiDeviceCount})
+            </span>
+          )}
+        </div>
 
-        <form onSubmit={handleQuickProject} style={{ display: "flex", alignItems: "center", gap: "0.35rem", flex: "1 1 180px", maxWidth: "290px" }}>
+        <form onSubmit={handleQuickProject} style={{ display: "flex", alignItems: "center", gap: "0.35rem", flex: "1 1 180px", maxWidth: "280px" }}>
           <input
             type="text"
             placeholder="Instant Bible (e.g. Psalm 23) or text..."
@@ -1145,6 +1154,7 @@ export function Presenter({
         <div style={{ display: "flex", alignItems: "center", gap: "0.35rem" }}>
           <div style={{ display: "flex", alignItems: "center", padding: "0.2rem", borderRadius: "0.6rem", background: autoLoopActive ? "rgba(16,185,129,0.18)" : "rgba(255,255,255,0.07)", border: autoLoopActive ? "1px solid rgba(16,185,129,0.45)" : "1px solid rgba(255,255,255,0.1)", gap: "0.2rem" }}>
             <button
+              type="button"
               onClick={() => setAutoLoopActive((a) => !a)}
               title="Auto-cycle pre-service announcement slides"
               style={{ padding: "0.26rem 0.55rem", borderRadius: "0.45rem", fontSize: "0.72rem", fontWeight: 700, background: autoLoopActive ? "#10B981" : "transparent", color: autoLoopActive ? "#052E16" : "#94A3B8", display: "flex", alignItems: "center", gap: "0.25rem", whiteSpace: "nowrap" }}
@@ -1166,20 +1176,36 @@ export function Presenter({
           </div>
 
           <div style={{ display: "flex", padding: "0.2rem", borderRadius: "0.6rem", background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.1)", gap: "0.2rem" }}>
-            <button onClick={() => setOutputMode("fullscreen")} style={{ padding: "0.26rem 0.5rem", borderRadius: "0.45rem", fontSize: "0.72rem", fontWeight: 600, background: outputMode === "fullscreen" ? "#2563EB" : "transparent", color: outputMode === "fullscreen" ? "#fff" : "#94A3B8" }}>Full</button>
-            <button onClick={() => setOutputMode("lower-third")} style={{ padding: "0.26rem 0.5rem", borderRadius: "0.45rem", fontSize: "0.72rem", fontWeight: 600, background: outputMode === "lower-third" ? "#8B5CF6" : "transparent", color: outputMode === "lower-third" ? "#fff" : "#94A3B8", display: "flex", alignItems: "center", gap: "0.25rem" }}><Tv size={12} /> Lower-Third</button>
-            <button onClick={() => setOutputMode("chroma-green")} style={{ padding: "0.26rem 0.5rem", borderRadius: "0.45rem", fontSize: "0.72rem", fontWeight: 700, background: outputMode === "chroma-green" ? "#16A34A" : "transparent", color: outputMode === "chroma-green" ? "#fff" : "#4ADE80" }}>OBS Chroma</button>
+            <button type="button" onClick={() => setOutputMode("fullscreen")} style={{ padding: "0.26rem 0.5rem", borderRadius: "0.45rem", fontSize: "0.72rem", fontWeight: 600, background: outputMode === "fullscreen" ? "#2563EB" : "transparent", color: outputMode === "fullscreen" ? "#fff" : "#94A3B8" }}>Full</button>
+            <button type="button" onClick={() => setOutputMode("lower-third")} style={{ padding: "0.26rem 0.5rem", borderRadius: "0.45rem", fontSize: "0.72rem", fontWeight: 600, background: outputMode === "lower-third" ? "#8B5CF6" : "transparent", color: outputMode === "lower-third" ? "#fff" : "#94A3B8", display: "flex", alignItems: "center", gap: "0.25rem" }}><Tv size={12} /> Lower-Third</button>
+            <button type="button" onClick={() => setOutputMode("chroma-green")} style={{ padding: "0.26rem 0.5rem", borderRadius: "0.45rem", fontSize: "0.72rem", fontWeight: 700, background: outputMode === "chroma-green" ? "#16A34A" : "transparent", color: outputMode === "chroma-green" ? "#fff" : "#4ADE80" }}>OBS Chroma</button>
           </div>
 
-          <button onClick={() => setIsCleared((c) => !c)} style={{ padding: "0.4rem 0.65rem", borderRadius: "0.6rem", fontSize: "0.75rem", fontWeight: 600, background: isCleared ? "#F59E0B" : "rgba(255,255,255,0.08)", color: isCleared ? "#09090B" : "#F8FAFC", display: "flex", alignItems: "center", gap: "0.3rem" }}><EyeOff size={13} /> Clear</button>
-          <button onClick={() => setIsBlackout((b) => !b)} style={{ padding: "0.4rem 0.65rem", borderRadius: "0.6rem", fontSize: "0.75rem", fontWeight: 600, background: isBlackout ? "#EF4444" : "rgba(255,255,255,0.08)", color: "#fff", display: "flex", alignItems: "center", gap: "0.3rem" }}><Square size={12} fill="currentColor" /> Blackout</button>
-          <button onClick={openStageWindow} title="Open Band Foldback Stage Display" style={{ padding: "0.4rem 0.75rem", borderRadius: "0.6rem", fontSize: "0.75rem", fontWeight: 700, background: stageConnected ? "#7C3AED" : "rgba(139,92,246,0.22)", border: "1px solid rgba(167,139,250,0.4)", color: "#fff", display: "flex", alignItems: "center", gap: "0.3rem" }}>
+          <button type="button" onClick={() => setIsCleared((c) => !c)} style={{ padding: "0.4rem 0.65rem", borderRadius: "0.6rem", fontSize: "0.75rem", fontWeight: 600, background: isCleared ? "#F59E0B" : "rgba(255,255,255,0.08)", color: isCleared ? "#09090B" : "#F8FAFC", display: "flex", alignItems: "center", gap: "0.3rem" }}><EyeOff size={13} /> Clear</button>
+          <button type="button" onClick={() => setIsBlackout((b) => !b)} style={{ padding: "0.4rem 0.65rem", borderRadius: "0.6rem", fontSize: "0.75rem", fontWeight: 600, background: isBlackout ? "#EF4444" : "rgba(255,255,255,0.08)", color: "#fff", display: "flex", alignItems: "center", gap: "0.3rem" }}><Square size={12} fill="currentColor" /> Blackout</button>
+          <button type="button" onClick={openStageWindow} title="Open Band Foldback Stage Display" style={{ padding: "0.4rem 0.75rem", borderRadius: "0.6rem", fontSize: "0.75rem", fontWeight: 700, background: stageConnected ? "#7C3AED" : "rgba(139,92,246,0.22)", border: "1px solid rgba(167,139,250,0.4)", color: "#fff", display: "flex", alignItems: "center", gap: "0.3rem" }}>
             <Monitor size={13} /> {stageConnected ? "Stage Live" : "Stage"}
           </button>
-          <button onClick={openProjectorWindow} style={{ padding: "0.4rem 0.8rem", borderRadius: "0.6rem", fontSize: "0.75rem", fontWeight: 700, background: projectorConnected ? "#16A34A" : "#2563EB", color: "#fff", display: "flex", alignItems: "center", gap: "0.3rem" }}>
+          <button type="button" onClick={openProjectorWindow} style={{ padding: "0.4rem 0.8rem", borderRadius: "0.6rem", fontSize: "0.75rem", fontWeight: 700, background: projectorConnected ? "#16A34A" : "#2563EB", color: "#fff", display: "flex", alignItems: "center", gap: "0.3rem" }}>
             <ExternalLink size={13} /> {projectorConnected ? "Projector Live" : "2nd Screen"}
           </button>
-          <button onClick={onClose} style={{ padding: "0.4rem 0.6rem", borderRadius: "0.6rem", background: "rgba(239,68,68,0.16)", color: "#FCA5A5", fontSize: "0.75rem", fontWeight: 600, display: "flex", alignItems: "center", gap: "0.25rem" }}><X size={14} /> Exit</button>
+          <button
+            type="button"
+            onClick={() => setShowShortcuts((s) => !s)}
+            title="Keyboard Shortcuts (?)"
+            style={{
+              padding: "0.4rem 0.58rem",
+              borderRadius: "0.6rem",
+              background: showShortcuts ? "#2563EB" : "rgba(255,255,255,0.08)",
+              border: "1px solid rgba(255,255,255,0.12)",
+              color: "#E2E8F0",
+              fontSize: "0.75rem",
+              fontWeight: 700,
+            }}
+          >
+            ?
+          </button>
+          <button type="button" onClick={onClose} style={{ padding: "0.4rem 0.6rem", borderRadius: "0.6rem", background: "rgba(239,68,68,0.16)", color: "#FCA5A5", fontSize: "0.75rem", fontWeight: 600, display: "flex", alignItems: "center", gap: "0.25rem" }}><X size={14} /> Exit</button>
         </div>
       </header>
 
@@ -1190,7 +1216,7 @@ export function Presenter({
           {sections.map((sec, i) => {
             const activeSec = currentIdx >= sec.startIdx && currentIdx < sec.startIdx + sec.count;
             return (
-              <button key={i} onClick={() => { if (!slides[sec.startIdx]?.isCustomSlide) setAutoLoopActive(false); setCurrentIdx(sec.startIdx); }} style={{ padding: "0.6rem 0.75rem", borderRadius: "0.65rem", textAlign: "left", background: activeSec ? "rgba(37,99,235,0.24)" : "rgba(255,255,255,0.03)", border: activeSec ? "1px solid rgba(96,165,250,0.48)" : "1px solid rgba(255,255,255,0.05)", color: activeSec ? "#fff" : "#CBD5E1", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.4rem" }}>
+              <button key={i} type="button" onClick={() => { if (!slides[sec.startIdx]?.isCustomSlide) setAutoLoopActive(false); setCurrentIdx(sec.startIdx); }} style={{ padding: "0.6rem 0.75rem", borderRadius: "0.65rem", textAlign: "left", background: activeSec ? "rgba(37,99,235,0.24)" : "rgba(255,255,255,0.03)", border: activeSec ? "1px solid rgba(96,165,250,0.48)" : "1px solid rgba(255,255,255,0.05)", color: activeSec ? "#fff" : "#CBD5E1", display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.4rem" }}>
                 <span style={{ fontSize: "0.8rem", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{sec.title}</span>
                 <span style={{ fontSize: "0.68rem", padding: "0.1rem 0.45rem", borderRadius: "999px", background: "rgba(255,255,255,0.08)", color: "#94A3B8" }}>{sec.count}</span>
               </button>
@@ -1212,6 +1238,7 @@ export function Presenter({
                 return (
                   <button
                     key={`${pill.label}-${pill.slideIdx}`}
+                    type="button"
                     onClick={() => { setAutoLoopActive(false); setCurrentIdx(pill.slideIdx); }}
                     style={{
                       padding: "0.3rem 0.65rem",
@@ -1244,11 +1271,19 @@ export function Presenter({
               const badgeColor = s.sectionColor || (s.isTitleSlide ? "#3B82F6" : s.isCountdown ? "#F59E0B" : s.isCustomSlide ? "#8B5CF6" : "#10B981");
               const badgeLabel = s.sectionLabel || (s.isTitleSlide ? "Title" : s.isCountdown ? "Timer" : s.isCustomSlide ? "Custom" : `Slide ${idx + 1}`);
               const preview = Array.isArray(s.elements) && s.elements.length > 0 ? s.elements.map((el: any) => el.text).filter(Boolean).join(" • ") : s.isTitleSlide ? s.title : s.isCustomSlide ? s.heading || s.text : stripChordsFromText(s.text || "");
+              const thumbBg = s.customBgUrl
+                ? `linear-gradient(rgba(2,6,23,0.45), rgba(2,6,23,0.55)), url(${s.customBgUrl}) center/cover`
+                : s.originalBgUrl
+                ? `url(${s.originalBgUrl}) center/cover`
+                : s.originalBgColor || "rgba(30, 41, 59, 0.7)";
               return (
-                <button key={idx} onClick={() => { if (!s.isCustomSlide) setAutoLoopActive(false); setCurrentIdx(idx); }} style={{ position: "relative", aspectRatio: "16 / 9", borderRadius: "0.8rem", overflow: "hidden", border: active ? "2px solid #60A5FA" : "1px solid rgba(255,255,255,0.12)", background: s.originalBgUrl ? `url(${s.originalBgUrl}) center/cover` : s.originalBgColor || "rgba(30, 41, 59, 0.7)", display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "0.6rem", textAlign: "left", color: "#fff" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%" }}>
+                <button key={idx} type="button" onClick={() => { if (!s.isCustomSlide) setAutoLoopActive(false); setCurrentIdx(idx); }} style={{ position: "relative", aspectRatio: "16 / 9", borderRadius: "0.8rem", overflow: "hidden", border: active ? "2px solid #60A5FA" : "1px solid rgba(255,255,255,0.12)", background: thumbBg, display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "0.6rem", textAlign: "left", color: "#fff" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", gap: "0.25rem" }}>
                     <span style={{ fontSize: "0.65rem", fontWeight: 700, padding: "0.14rem 0.48rem", borderRadius: "0.38rem", background: badgeColor }}>{badgeLabel}</span>
-                    {s.audioUrl && <span style={{ padding: "0.15rem 0.35rem", borderRadius: "0.35rem", background: "rgba(0,0,0,0.65)", color: "#38BDF8" }}><Music size={11} /></span>}
+                    <div style={{ display: "flex", alignItems: "center", gap: "0.25rem" }}>
+                      {s.customBgUrl && <span style={{ padding: "0.14rem 0.38rem", borderRadius: "0.35rem", background: "rgba(124,58,237,0.85)", color: "#fff", fontSize: "0.6rem", fontWeight: 700 }}>Media</span>}
+                      {s.audioUrl && <span style={{ padding: "0.15rem 0.35rem", borderRadius: "0.35rem", background: "rgba(0,0,0,0.65)", color: "#38BDF8" }}><Music size={11} /></span>}
+                    </div>
                   </div>
                   <div className={slideFont?.className || ""} style={{ fontSize: "0.78rem", fontWeight: 600, lineHeight: 1.32, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden", textShadow: "0 1px 6px rgba(0,0,0,0.8)" }}>
                     {preview || "(Empty Slide)"}
@@ -1264,13 +1299,13 @@ export function Presenter({
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.4rem" }}>
               <span style={{ fontSize: "0.7rem", fontWeight: 700, textTransform: "uppercase", color: "#EF4444" }}>● Live Output</span>
               <div style={{ display: "flex", gap: "0.3rem" }}>
-                <button onClick={() => { setAutoLoopActive(false); setCurrentIdx((i: number) => Math.max(i - 1, 0)); }} disabled={currentIdx === 0} style={{ padding: "0.25rem 0.45rem", borderRadius: "0.4rem", background: "rgba(255,255,255,0.08)", color: "#fff", opacity: currentIdx === 0 ? 0.35 : 1 }}><ChevronLeft size={14} /></button>
-                <button onClick={() => { setAutoLoopActive(false); setCurrentIdx((i: number) => Math.min(i + 1, slides.length - 1)); }} disabled={currentIdx === slides.length - 1} style={{ padding: "0.25rem 0.45rem", borderRadius: "0.4rem", background: "#2563EB", color: "#fff", opacity: currentIdx === slides.length - 1 ? 0.35 : 1 }}><ChevronRight size={14} /></button>
+                <button type="button" onClick={() => { setAutoLoopActive(false); setCurrentIdx((i: number) => Math.max(i - 1, 0)); }} disabled={currentIdx === 0} style={{ padding: "0.25rem 0.45rem", borderRadius: "0.4rem", background: "rgba(255,255,255,0.08)", color: "#fff", opacity: currentIdx === 0 ? 0.35 : 1 }}><ChevronLeft size={14} /></button>
+                <button type="button" onClick={() => { setAutoLoopActive(false); setCurrentIdx((i: number) => Math.min(i + 1, slides.length - 1)); }} disabled={currentIdx === slides.length - 1} style={{ padding: "0.25rem 0.45rem", borderRadius: "0.4rem", background: "#2563EB", color: "#fff", opacity: currentIdx === slides.length - 1 ? 0.35 : 1 }}><ChevronRight size={14} /></button>
               </div>
             </div>
 
             <div className={!hasMedia && !isBroadcastMode && activeBgInfo.mode === "preset" ? activeBgInfo.preset.className : ""} style={{ position: "relative", aspectRatio: "16 / 9", width: "100%", borderRadius: "0.75rem", overflow: "hidden", border: "1px solid rgba(255,255,255,0.2)", backgroundColor: outputMode === "chroma-green" ? "#00FF00" : outputMode === "lower-third" ? "#090D16" : activeBgInfo.mode === "pptx" ? activeBgInfo.color : "#020617", color: !isBroadcastMode && activeBgInfo.mode === "preset" && activeBgInfo.preset.isLight && !hasMedia ? "#0F172A" : "#FFFFFF", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "0.75rem", textAlign: "center" }}>
-              {!isBroadcastMode && activeBgInfo.mode === "custom" && <MediaBg url={activeBgInfo.url} uploadedKind={uploadedMediaKind} overlayDarkness={overlayDarkness} onImageError={() => setCustomMediaFailed(true)} />}
+              {!isBroadcastMode && activeBgInfo.mode === "custom" && <MediaBg url={activeBgInfo.url} uploadedKind={(activeBgInfo as any).kind || uploadedMediaKind} overlayDarkness={overlayDarkness} onImageError={() => setCustomMediaFailed(true)} />}
               {!isBroadcastMode && activeBgInfo.mode === "pptx" && activeBgInfo.url && <img src={activeBgInfo.url} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} />}
               {!isBroadcastMode && activeBgInfo.mode === "preset" && activeBgInfo.preset.type === "video" && <MotionCanvas mode={activeBgInfo.preset.id} />}
 
@@ -1429,24 +1464,95 @@ export function Presenter({
           </div>
 
           <div>
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.35rem" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.4rem" }}>
               <span style={{ fontSize: "0.68rem", fontWeight: 700, textTransform: "uppercase", color: "#64748B", display: "flex", alignItems: "center", gap: "0.3rem" }}>
                 <Layers size={12} /> Live Background Override
               </span>
-              {liveBgOverride && (
-                <button type="button" onClick={() => setLiveBgOverride("")} style={{ fontSize: "0.68rem", color: "#38BDF8" }}>
+              {(liveBgOverride || liveCustomMedia) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLiveBgOverride("");
+                    setLiveCustomMedia(null);
+                  }}
+                  style={{ fontSize: "0.68rem", color: "#38BDF8", fontWeight: 600 }}
+                >
                   Reset
                 </button>
               )}
             </div>
+
+            <label
+              style={{
+                marginBottom: "0.45rem",
+                padding: "0.45rem 0.65rem",
+                borderRadius: "0.55rem",
+                border: liveCustomMedia ? "1px solid #8B5CF6" : "1px dashed rgba(255,255,255,0.22)",
+                background: liveCustomMedia ? "rgba(139,92,246,0.2)" : "rgba(255,255,255,0.04)",
+                color: liveCustomMedia ? "#DDD6FE" : "#CBD5E1",
+                fontSize: "0.73rem",
+                fontWeight: 600,
+                cursor: "pointer",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: "0.4rem",
+              }}
+            >
+              <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {liveCustomMedia ? `Custom: ${liveCustomMedia.name}` : "+ Upload Live Image / Video"}
+              </span>
+              <span style={{ fontSize: "0.66rem", padding: "0.12rem 0.42rem", borderRadius: "0.35rem", background: "rgba(255,255,255,0.1)", flexShrink: 0 }}>
+                Browse
+              </span>
+              <input
+                type="file"
+                accept="image/*,video/mp4,video/webm,video/ogg"
+                style={{ display: "none" }}
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (!f) return;
+                  const kind = f.type.startsWith("video/") ? "video" : "image";
+                  setLiveBgOverride("");
+                  setLiveCustomMedia({
+                    url: URL.createObjectURL(f),
+                    kind,
+                    name: f.name,
+                  });
+                  e.target.value = "";
+                }}
+              />
+            </label>
+
             <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "0.35rem" }}>
               {videoPresets.map((p: any) => {
-                const selected = liveBgOverride === p.id;
+                const selected = !liveCustomMedia && liveBgOverride === p.id;
                 return (
                   <button
                     key={p.id}
                     type="button"
-                    onClick={() => setLiveBgOverride(selected ? "" : p.id)}
+                    onClick={() => {
+                      setLiveCustomMedia(null);
+                      setLiveBgOverride(selected ? "" : p.id);
+                    }}
+                    style={{
+                      padding: "0.4rem 0.55rem",
+                      borderRadius: "0.5rem",
+                      fontSize: "0.72rem",
+                      fontWeight: 500,
+                      textAlign: "left",
+                      background: selected ? "rgba(37,99,235,0.28)" : "rgba(255,255,255,0
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "0.35rem" }}>
+              {videoPresets.map((p: any) => {
+                const selected = !liveCustomMedia && liveBgOverride === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => {
+                      setLiveCustomMedia(null);
+                      setLiveBgOverride(selected ? "" : p.id);
+                    }}
                     style={{
                       padding: "0.4rem 0.55rem",
                       borderRadius: "0.5rem",
@@ -1473,101 +1579,103 @@ export function Presenter({
           </div>
         </aside>
       </div>
-        {showShortcuts && (
-      <div
-        onClick={() => setShowShortcuts(false)}
-        style={{
-          position: "fixed",
-          inset: 0,
-          zIndex: 80,
-          background: "rgba(2, 6, 23, 0.72)",
-          backdropFilter: "blur(10px)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: "1rem",
-        }}
-      >
+
+      {showShortcuts && (
         <div
-          onClick={(e) => e.stopPropagation()}
+          onClick={() => setShowShortcuts(false)}
           style={{
-            maxWidth: "460px",
-            width: "100%",
-            borderRadius: "1.2rem",
-            padding: "1.5rem",
-            background: "rgba(15, 23, 42, 0.96)",
-            border: "1px solid rgba(255, 255, 255, 0.16)",
-            boxShadow: "0 24px 60px rgba(0, 0, 0, 0.65)",
-            color: "#F8FAFC",
+            position: "fixed",
+            inset: 0,
+            zIndex: 80,
+            background: "rgba(2, 6, 23, 0.72)",
+            backdropFilter: "blur(10px)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: "1rem",
           }}
         >
-          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
-            <div>
-              <h3 className="font-display" style={{ fontSize: "1.15rem", fontWeight: 700 }}>Live Keyboard Shortcuts</h3>
-              <p style={{ fontSize: "0.75rem", color: "#94A3B8" }}>Quick reference for Sunday soundbooth operators</p>
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              maxWidth: "460px",
+              width: "100%",
+              borderRadius: "1.2rem",
+              padding: "1.5rem",
+              background: "rgba(15, 23, 42, 0.96)",
+              border: "1px solid rgba(255, 255, 255, 0.16)",
+              boxShadow: "0 24px 60px rgba(0, 0, 0, 0.65)",
+              color: "#F8FAFC",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem" }}>
+              <div>
+                <h3 className="font-display" style={{ fontSize: "1.15rem", fontWeight: 700 }}>Live Keyboard Shortcuts</h3>
+                <p style={{ fontSize: "0.75rem", color: "#94A3B8" }}>Quick reference for Sunday soundbooth operators</p>
+              </div>
+              <button type="button" onClick={() => setShowShortcuts(false)} style={{ color: "#94A3B8", padding: "0.25rem" }}>
+                <X size={18} />
+              </button>
             </div>
-            <button onClick={() => setShowShortcuts(false)} style={{ color: "#94A3B8", padding: "0.25rem" }}>
-              <X size={18} />
-            </button>
-          </div>
 
-          <div style={{ display: "flex", flexDirection: "column", gap: "0.55rem" }}>
-            {[
-              { keys: "Space  /  →", desc: "Next slide (auto-stops announcement loop)" },
-              { keys: "←", desc: "Previous slide" },
-              { keys: "1 – 9", desc: "Jump directly to Verse, Chorus, or Bridge pill" },
-              { keys: "B", desc: "Toggle Blackout (all black screen)" },
-              { keys: "C", desc: "Toggle Clear Text (keep motion background)" },
-              { keys: "L", desc: "Toggle Lower-Thirds livestream layout" },
-              { keys: "?", desc: "Open or close this shortcut cheat-sheet" },
-              { keys: "Esc", desc: "Close popup or exit Live Mode" },
-            ].map((row) => (
-              <div
-                key={row.keys}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                  gap: "0.75rem",
-                  padding: "0.5rem 0.7rem",
-                  borderRadius: "0.65rem",
-                  background: "rgba(255, 255, 255, 0.04)",
-                  border: "1px solid rgba(255, 255, 255, 0.07)",
-                  fontSize: "0.8rem",
-                }}
-              >
-                <span style={{ color: "#CBD5E1" }}>{row.desc}</span>
-                <kbd
+            <div style={{ display: "flex", flexDirection: "column", gap: "0.55rem" }}>
+              {[
+                { keys: "Space  /  →", desc: "Next slide (auto-stops announcement loop)" },
+                { keys: "←", desc: "Previous slide" },
+                { keys: "1 – 9", desc: "Jump directly to Verse, Chorus, or Bridge pill" },
+                { keys: "B", desc: "Toggle Blackout (all black screen)" },
+                { keys: "C", desc: "Toggle Clear Text (keep motion background)" },
+                { keys: "L", desc: "Toggle Lower-Thirds livestream layout" },
+                { keys: "?", desc: "Open or close this shortcut cheat-sheet" },
+                { keys: "Esc", desc: "Close popup or exit Live Mode" },
+              ].map((row) => (
+                <div
+                  key={row.keys}
                   style={{
-                    padding: "0.2rem 0.55rem",
-                    borderRadius: "0.4rem",
-                    background: "rgba(37, 99, 235, 0.25)",
-                    border: "1px solid rgba(96, 165, 250, 0.45)",
-                    color: "#93C5FD",
-                    fontSize: "0.74rem",
-                    fontWeight: 700,
-                    whiteSpace: "nowrap",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: "0.75rem",
+                    padding: "0.5rem 0.7rem",
+                    borderRadius: "0.65rem",
+                    background: "rgba(255, 255, 255, 0.04)",
+                    border: "1px solid rgba(255, 255, 255, 0.07)",
+                    fontSize: "0.8rem",
                   }}
                 >
-                  {row.keys}
-                </kbd>
+                  <span style={{ color: "#CBD5E1" }}>{row.desc}</span>
+                  <kbd
+                    style={{
+                      padding: "0.2rem 0.55rem",
+                      borderRadius: "0.4rem",
+                      background: "rgba(37, 99, 235, 0.25)",
+                      border: "1px solid rgba(96, 165, 250, 0.45)",
+                      color: "#93C5FD",
+                      fontSize: "0.74rem",
+                      fontWeight: 700,
+                      whiteSpace: "nowrap",
+                    }}
+                  >
+                    {row.keys}
+                  </kbd>
+                </div>
+              ))}
+            </div>
+
+            <div style={{ marginTop: "0.95rem", paddingTop: "0.85rem", borderTop: "1px solid rgba(255,255,255,0.1)" }}>
+              <div style={{ fontSize: "0.72rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "#6EE7B7", marginBottom: "0.45rem" }}>
+                Stream Deck &amp; WebMIDI Foot-Pedal Triggers
               </div>
-            ))}
+              <div style={{ fontSize: "0.74rem", color: "#94A3B8", lineHeight: 1.5 }}>
+                <div><strong style={{ color: "#E2E8F0" }}>Next Slide:</strong> Note C3 (60) • Pedal CC 64 • PC 0</div>
+                <div><strong style={{ color: "#E2E8F0" }}>Previous Slide:</strong> Note B2 (59) • Pedal CC 65 • PC 1</div>
+                <div><strong style={{ color: "#E2E8F0" }}>Blackout / Clear:</strong> Note C#3 (61) / D3 (62) • CC 66 / 67</div>
+                <div><strong style={{ color: "#E2E8F0" }}>Section Jump 1–9:</strong> Notes C2–G#2 (48–56)</div>
+              </div>
+            </div>
           </div>
-                <div style={{ marginTop: "0.95rem", paddingTop: "0.85rem", borderTop: "1px solid rgba(255,255,255,0.1)" }}>
-           <div style={{ fontSize: "0.72rem", fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.05em", color: "#6EE7B7", marginBottom: "0.45rem" }}>
-             Stream Deck &amp; WebMIDI Foot-Pedal Triggers
-           </div>
-           <div style={{ fontSize: "0.74rem", color: "#94A3B8", lineHeight: 1.5 }}>
-             <div><strong style={{ color: "#E2E8F0" }}>Next Slide:</strong> Note C3 (60) • Pedal CC 64 • PC 0</div>
-             <div><strong style={{ color: "#E2E8F0" }}>Previous Slide:</strong> Note B2 (59) • Pedal CC 65 • PC 1</div>
-             <div><strong style={{ color: "#E2E8F0" }}>Blackout / Clear:</strong> Note C#3 (61) / D3 (62) • CC 66 / 67</div>
-             <div><strong style={{ color: "#E2E8F0" }}>Section Jump 1–9:</strong> Notes C2–G#2 (48–56)</div>
-           </div>
-         </div>
         </div>
-      </div>
-    )}
+      )}
     </div>
   );
 }
