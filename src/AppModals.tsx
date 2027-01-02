@@ -845,6 +845,10 @@ export function SetlistModal({
   const [bibleTrans, setBibleTrans] = useState<'web' | 'kjv' | 'asv' | 'bbe'>('web');
   const [bibleLoading, setBibleLoading] = useState(false);
   const [bibleStatus, setBibleStatus] = useState('');
+  const [sermonTitle, setSermonTitle] = useState('');
+  const [sermonNotes, setSermonNotes] = useState('');
+  const [sermonBgId, setSermonBgId] = useState('cathedral-beams');
+  const [sermonStatus, setSermonStatus] = useState('');
 
   const safeItems = Array.isArray(items) ? items : [];
   if (!isOpen) return null;
@@ -867,8 +871,57 @@ export function SetlistModal({
       setBibleLoading(false);
     }
   }
+    function handleAddPreachSlides() {
+    const raw = sermonNotes.trim();
+    if (!raw && !sermonTitle.trim()) {
+      setSermonStatus('Enter a sermon title or paste sermon points first.');
+      return;
+    }
 
-  const isSongSelected = (songId: any) =>
+    const generated: any[] = [];
+    if (sermonTitle.trim()) {
+      generated.push({
+        type: 'custom',
+        heading: sermonTitle.trim(),
+        body: 'Message Notes',
+        position: 'center',
+        bgId: sermonBgId,
+        customBgUrl: '',
+      });
+    }
+
+    if (raw) {
+      // Split by blank lines first; if single block with numbered/bulleted lines, split each line
+      let chunks = raw
+        .split(/\n\s*\n/)
+        .map((c) => c.trim())
+        .filter(Boolean);
+
+      if (chunks.length === 1 && chunks[0].split('\n').length > 2) {
+        chunks = chunks[0]
+          .split('\n')
+          .map((l) => l.trim())
+          .filter(Boolean);
+      }
+
+      chunks.forEach((chunk) => {
+        generated.push({
+          type: 'custom',
+          heading: sermonTitle.trim() || 'Sermon Point',
+          body: chunk,
+          position: 'center',
+          bgId: sermonBgId,
+          customBgUrl: '',
+        });
+      });
+    }
+
+    setItems([...safeItems, ...generated]);
+    setSermonNotes('');
+    setSermonStatus(`Added ${generated.length} preach slide${generated.length === 1 ? '' : 's'}!`);
+  }
+
+ const isSongSelected = (songId: any) =>
     safeItems.some((entry: any) => entry === songId || (entry && typeof entry === 'object' && entry.type === 'song' && entry.id === songId));
 
   const getSongEntry = (songId: any) =>
@@ -965,6 +1018,63 @@ export function SetlistModal({
                 }}
               >
                 {bibleLoading ? 'Fetching...' : '+ Add Verse'}
+              </button>
+            </div>
+          </div>
+          <div style={{ padding: '0.8rem', borderRadius: '0.85rem', border: '1px solid var(--border-outer)', background: 'var(--surface-subtle)', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.35rem' }}>
+              <label style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--ink)', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <Type size={14} color="var(--accent)" /> Preach / Sermon Slide Builder
+              </label>
+              {sermonStatus && (
+                <span style={{ fontSize: '0.72rem', fontWeight: 600, color: sermonStatus.startsWith('Added') ? '#16A34A' : '#EF4444' }}>
+                  {sermonStatus}
+                </span>
+              )}
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: '0.45rem' }}>
+              <input
+                type="text"
+                placeholder="Sermon Title (e.g. Walking in Faith)"
+                value={sermonTitle}
+                onChange={(e) => setSermonTitle(e.target.value)}
+                style={{ padding: '0.45rem 0.75rem', fontSize: '0.82rem' }}
+              />
+              <select
+                value={sermonBgId}
+                onChange={(e) => setSermonBgId(e.target.value)}
+                style={{ padding: '0.45rem 0.6rem', fontSize: '0.8rem' }}
+              >
+                <option value="">Default Theme</option>
+                {presets.map((p: any) => (
+                  <option key={p.id} value={p.id}>{p.name}</option>
+                ))}
+              </select>
+            </div>
+
+            <textarea
+              rows={3}
+              placeholder={'Paste preach points (leave a blank line between slides):\n\n1. Faith steps out before seeing the full path\n\n2. God meets us in the middle of the storm'}
+              value={sermonNotes}
+              onChange={(e) => setSermonNotes(e.target.value)}
+              style={{ padding: '0.5rem 0.75rem', fontSize: '0.8rem', lineHeight: 1.4 }}
+            />
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                onClick={handleAddPreachSlides}
+                style={{
+                  padding: '0.45rem 0.9rem',
+                  borderRadius: '0.75rem',
+                  background: 'var(--accent)',
+                  color: 'var(--accent-text)',
+                  fontSize: '0.8rem',
+                  fontWeight: 600,
+                }}
+              >
+                + Add Preach Slides
               </button>
             </div>
           </div>
