@@ -138,7 +138,10 @@ h3,
 .proj-font-anton { font-family: "Anton", sans-serif; letter-spacing: 0.02em; }
 .proj-font-barlow { font-family: "Barlow Condensed", sans-serif; }
 .proj-font-syne { font-family: "Syne", sans-serif; }
-
+.proj-font-bebas { font-family: 'Bebas Neue', sans-serif; letter-spacing: 0.04em; text-transform: uppercase; }
+.proj-font-oswald { font-family: 'Oswald', sans-serif; letter-spacing: 0.02em; text-transform: uppercase; }
+.proj-font-montserrat { font-family: 'Montserrat', sans-serif; font-weight: 800; letter-spacing: 0.04em; }
+.proj-font-anton { font-family: 'Anton', sans-serif; letter-spacing: 0.03em; text-transform: uppercase; }
 .proj-font-serif { font-family: "Playfair Display", Georgia, serif; }
 .proj-font-lora { font-family: "Lora", Georgia, serif; }
 .proj-font-merriweather { font-family: "Merriweather", Georgia, serif; }
