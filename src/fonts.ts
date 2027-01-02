@@ -16,10 +16,10 @@ export const WORSHIP_FONTS: WorshipFont[] = [
   { id: 'outfit', name: 'Outfit (Contemporary)', category: 'Sans', family: "'Outfit', sans-serif", className: 'proj-font-outfit' },
   { id: 'poppins', name: 'Poppins (Rounded)', category: 'Sans', family: "'Poppins', sans-serif", className: 'proj-font-poppins' },
   { id: 'raleway', name: 'Raleway (Elegant Thin)', category: 'Sans', family: "'Raleway', sans-serif", className: 'proj-font-raleway' },
-  { id: 'bebas', name: 'Bebas Neue (Modern Worship Caps)', className: 'font-bebas', family: "'Bebas Neue', sans-serif" },
-  { id: 'oswald', name: 'Oswald (Bold Stage)', className: 'font-oswald', family: "'Oswald', sans-serif" },
-  { id: 'montserrat', name: 'Montserrat (Wide Modern)', className: 'font-montserrat', family: "'Montserrat', sans-serif" },
-  { id: 'anton', name: 'Anton (Heavy Impact)', className: 'font-anton', family: "'Anton', sans-serif" },
+  { id: 'bebas', name: 'Bebas Neue (Modern Worship Caps)', className: 'proj-font-bebas', family: "'Bebas Neue', sans-serif" },
+  { id: 'oswald', name: 'Oswald (Bold Stage)', className: 'proj-font-oswald', family: "'Oswald', sans-serif" },
+  { id: 'montserrat', name: 'Montserrat (Wide Modern)', className: 'proj-font-montserrat', family: "'Montserrat', sans-serif" },
+  { id: 'anton', name: 'Anton (Heavy Impact)', className: 'proj-font-anton', family: "'Anton', sans-serif" },
 
   // Bold Impact / Sermon Headers (5)
   { id: 'oswald', name: 'Oswald (Tall Condensed)', category: 'Bold Display', family: "'Oswald', sans-serif", className: 'proj-font-oswald' },
