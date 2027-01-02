@@ -11,7 +11,7 @@ export const BACKGROUND_PRESETS = [
   { id: 'clean-dark', name: 'Deep Charcoal', type: 'color', className: 'bg-neutral-950 text-white' },
 ];
 
-export { FONT_OPTIONS } from './fonts';
+export { WORSHIP_FONTS as FONT_OPTIONS } from './fonts';
 
 export const CURRENT_APP_VERSION = '1.0.0';
 
