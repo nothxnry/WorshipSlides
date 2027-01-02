@@ -1,411 +1,255 @@
 import React, { useState, useEffect } from 'react';
-import './styles.css';
-// @ts-ignore
 import { supabase } from './supabase';
-// @ts-ignore
-import appIconUrl from '../icon.png';
-import { SettingsModal, SongModal, SetlistModal, formatLyricsForSlides } from './AppModals';
-import { SetlistsView, SongsView } from './Views';
+import { Plus, ListMusic, Music, Settings, Download, LogOut, Sparkles, Monitor } from 'lucide-react';
 import { Presenter } from './Presenter';
-import { parseCustomMedia } from './mediaHelper';
-import {
-  logProjectedSongs,
-  getSongLicenses,
-  setSongLicense,
-  syncLicensesFromSongs,
-  syncProjectionHistoryFromCloud,
-} from './historyHelper';
-import { parsePptxFile, downloadAsPptx } from './pptxHelper';
-import { WORSHIP_FONTS } from './fonts';
+import { SetlistsView, SongsView } from './Views';
+import { SettingsModal, SongModal, SetlistModal, formatLyricsForSlides } from './AppModals';
+import { logSongProjection, getSongLicenses, setSongLicense } from './historyHelper';
 import { splitLyricsWithSections } from './sectionHelper';
 import { exportWorshipBundle, parseWorshipBundleFile } from './bundleHelper';
-import { Music, ListMusic, Settings, LogOut, Sun, Moon, Download } from 'lucide-react';
-// @ts-ignore
-import pkg from '../package.json';
-
-const CURRENT_APP_VERSION = pkg.version;
-const RELEASES_PAGE_URL = ['https://github.com', 'nothxnry', 'WorshipSlides-Public', 'releases'].join('/');
-const RELEASES_API_URL = ['https://github.com', 'repos', 'nothxnry', 'WorshipSlides-Public', 'releases', 'latest'].join('/');
-
-
-const PRESET_BACKGROUNDS = [
-  { id: 'rain', name: 'Raindrops on Glass', type: 'video', url: '', isLight: false },
-  { id: 'clouds', name: 'Drifting Clouds', type: 'video', url: '', isLight: false },
-  { id: 'stars', name: 'Slow Starry Sky', type: 'video', url: '', isLight: false },
-  { id: 'waves', name: 'Calm Ocean Waves', type: 'video', url: '', isLight: false },
-  { id: 'bokeh', name: 'Warm Worship Bokeh', type: 'video', url: '', isLight: false },
-  { id: 'aurora', name: 'Northern Aurora', type: 'video', url: '', isLight: false },
-  { id: 'embers', name: 'Floating Embers', type: 'video', url: '', isLight: false },
-  { id: 'dust', name: 'Golden Dust Motes', type: 'video', url: '', isLight: false },
-  { id: 'charcoal', name: 'Brushed Charcoal', type: 'gradient', className: 'bg-charcoal-grain', isLight: false },
-  { id: 'slate', name: 'Dark Slate Stone', type: 'gradient', className: 'bg-dark-slate-stone', isLight: false },
-  { id: 'linen', name: 'Midnight Linen', type: 'gradient', className: 'bg-midnight-linen', isLight: false },
-  { id: 'paper', name: 'Textured Cream', type: 'gradient', className: 'bg-warm-paper-texture', isLight: true },
-  { id: 'royal', name: 'Royal Sky', type: 'gradient', className: 'bg-royal-blue', isLight: false },
-  { id: 'white', name: 'Crisp White & Blue', type: 'gradient', className: 'bg-pure-white', isLight: true },
-];
-
-const SLIDE_FONTS = WORSHIP_FONTS;
-
-function BrandLogo({ size = 28 }: { size?: number }) {
-  return (
-    <img
-      src={appIconUrl}
-      alt=""
-      width={size}
-      height={size}
-      style={{ borderRadius: Math.round(size * 0.24), objectFit: 'cover', display: 'block', flexShrink: 0 }}
-    />
-  );
-}
+import {
+  BACKGROUND_PRESETS,
+  FONT_OPTIONS,
+  CURRENT_APP_VERSION,
+  getInitialTheme,
+  getInitialPref,
+  parseVersion,
+} from './appConfig';
 
 export default function App() {
-  const [theme, setTheme] = useState<'light' | 'dark'>('light');
-  const [isMobile, setIsMobile] = useState<boolean>(() => window.innerWidth < 680);
   const [session, setSession] = useState<any>(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [authMode, setAuthMode] = useState<'signin' | 'signup' | 'forgot' | 'recovery'>('signin');
   const [authError, setAuthError] = useState('');
-  const [authNotice, setAuthNotice] = useState('');
-  const [authLoading, setAuthLoading] = useState(false);
-
-  const [releaseInfo, setReleaseInfo] = useState<{
-    winUrl: string;
-    macUrl: string;
-    linuxUrl: string;
-    latestVersion: string;
-    hasUpdate: boolean;
-  }>({
-    winUrl: RELEASES_PAGE_URL,
-    macUrl: RELEASES_PAGE_URL,
-    linuxUrl: RELEASES_PAGE_URL,
-    latestVersion: '',
-    hasUpdate: false,
-  });
+  const [authMessage, setAuthMessage] = useState('');
+  const [authSubmitting, setAuthSubmitting] = useState(false);
 
   const [activeTab, setActiveTab] = useState<'setlists' | 'songs'>('setlists');
-
-  const [songs, setSongs] = useState<any[]>(() => {
-    try {
-      return JSON.parse(localStorage.getItem('ws_cache_songs') || '[]');
-    } catch {
-      return [];
-    }
-  });
-  const [setlists, setSetlists] = useState<any[]>(() => {
-    try {
-      return JSON.parse(localStorage.getItem('ws_cache_setlists') || '[]');
-    } catch {
-      return [];
-    }
-  });
+  const [songs, setSongs] = useState<any[]>([]);
+  const [setlists, setSetlists] = useState<any[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
+  const [loading, setLoading] = useState(false);
 
-  const [songBgMap, setSongBgMap] = useState<Record<string, string>>(() => {
-    try {
-      return JSON.parse(localStorage.getItem('ws_song_bgs') || '{}');
-    } catch {
-      return {};
-    }
-  });
+  const [theme, setTheme] = useState<'light' | 'dark'>(getInitialTheme);
+  const [maxLinesPerSlide, setMaxLinesPerSlide] = useState<number>(() => getInitialPref('ws_max_lines', 4));
+  const [showTitleSlides, setShowTitleSlides] = useState<boolean>(() => getInitialPref('ws_show_titles', true));
+  const [fadeEnabled, setFadeEnabled] = useState<boolean>(() => getInitialPref('ws_fade', true));
+  const [recordHistory, setRecordHistory] = useState<boolean>(() => getInitialPref('ws_record_history', true));
+  const [showCcliFooter, setShowCcliFooter] = useState<boolean>(() => getInitialPref('ws_ccli_footer', false));
+  const [churchCcliLicense, setChurchCcliLicense] = useState<string>(() => getInitialPref('ws_church_ccli', ''));
+  const [songBgMap, setSongBgMap] = useState<Record<string, string>>(() => getInitialPref('ws_song_bg_map', {}));
 
-  const [openMenuSongId, setOpenMenuSongId] = useState<string | null>(null);
-  const [editingSong, setEditingSong] = useState<any | null>(null);
-  const [openMenuSetlistId, setOpenMenuSetlistId] = useState<string | null>(null);
-  const [editingSetlist, setEditingSetlist] = useState<any | null>(null);
-
-  const [showSettings, setShowSettings] = useState(false);
-  const [maxLinesPerSlide, setMaxLinesPerSlide] = useState<number>(4);
-  const [showTitleSlides, setShowTitleSlides] = useState<boolean>(true);
-  const [fadeEnabled, setFadeEnabled] = useState<boolean>(true);
-  const [recordHistory, setRecordHistory] = useState<boolean>(() => {
-    return localStorage.getItem('ws_record_history') !== 'false';
-  });
-  const [showCcliFooter, setShowCcliFooter] = useState<boolean>(() => {
-    return localStorage.getItem('ws_show_ccli_footer') === 'true';
-  });
-  const [churchCcliLicense, setChurchCcliLicense] = useState<string>(() => {
-    return localStorage.getItem('ws_church_ccli_license') || '';
-  });
-
-  const [selectedBg, setSelectedBg] = useState<any>(PRESET_BACKGROUNDS[0]);
+  const [selectedBg, setSelectedBg] = useState(BACKGROUND_PRESETS[0]);
   const [customMediaUrl, setCustomMediaUrl] = useState('');
-  const [uploadedMediaKind, setUploadedMediaKind] = useState<'video' | 'image' | ''>('');
+  const [uploadedMediaKind, setUploadedMediaKind] = useState<'' | 'image' | 'video'>('');
   const [customMediaFailed, setCustomMediaFailed] = useState(false);
-  const [overlayDarkness] = useState(45);
-  const [slideFont, setSlideFont] = useState(SLIDE_FONTS[0]);
-  const [fontSize, setFontSize] = useState<'normal' | 'large'>('large');
+  const [overlayDarkness] = useState(35);
+  const [slideFont, setSlideFont] = useState(FONT_OPTIONS[0]);
+  const [fontSize, setFontSize] = useState<'normal' | 'large'>('normal');
+  const [showBgModal, setShowBgModal] = useState(false);
 
-  const [newSong, setNewSong] = useState<any | null>(null);
-  const [showNewSetlist, setShowNewSetlist] = useState(false);
+  const [openMenuSetlistId, setOpenMenuSetlistId] = useState<any>(null);
+  const [openMenuSongId, setOpenMenuSongId] = useState<any>(null);
+
+  const [isAddSongOpen, setIsAddSongOpen] = useState(false);
+  const [newSong, setNewSong] = useState({ title: '', artist: '', key: '', ccliNumber: '', copyright: '', lyrics: '' });
+  const [editingSong, setEditingSong] = useState<any>(null);
+
+  const [isAddSetlistOpen, setIsAddSetlistOpen] = useState(false);
   const [newSetlistTitle, setNewSetlistTitle] = useState('');
-  const [newSetlistItems, setNewSetlistItems] = useState<any[]>([]);
+  const [selectedSetlistItems, setSelectedSetlistItems] = useState<any[]>([]);
+
+  const [editingSetlist, setEditingSetlist] = useState<any>(null);
+  const [editSetlistTitle, setEditSetlistTitle] = useState('');
+  const [editSetlistItems, setEditSetlistItems] = useState<any[]>([]);
 
   const [presentingSlides, setPresentingSlides] = useState<any[] | null>(null);
   const [currentSlideIdx, setCurrentSlideIdx] = useState(0);
 
+  const [latestRelease, setLatestRelease] = useState<{ version: string; url: string } | null>(null);
+  const isElectronApp = typeof navigator !== 'undefined' && navigator.userAgent.toLowerCase().includes('electron');
+
   useEffect(() => {
-    fetch(RELEASES_API_URL)
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('ws_theme', theme);
+  }, [theme]);
+
+  useEffect(() => { localStorage.setItem('ws_max_lines', JSON.stringify(maxLinesPerSlide)); }, [maxLinesPerSlide]);
+  useEffect(() => { localStorage.setItem('ws_show_titles', JSON.stringify(showTitleSlides)); }, [showTitleSlides]);
+  useEffect(() => { localStorage.setItem('ws_fade', JSON.stringify(fadeEnabled)); }, [fadeEnabled]);
+  useEffect(() => { localStorage.setItem('ws_record_history', JSON.stringify(recordHistory)); }, [recordHistory]);
+  useEffect(() => { localStorage.setItem('ws_ccli_footer', JSON.stringify(showCcliFooter)); }, [showCcliFooter]);
+  useEffect(() => { localStorage.setItem('ws_church_ccli', JSON.stringify(churchCcliLicense)); }, [churchCcliLicense]);
+  useEffect(() => { localStorage.setItem('ws_song_bg_map', JSON.stringify(songBgMap)); }, [songBgMap]);
+
+  useEffect(() => {
+    const closeMenus = () => {
+      setOpenMenuSetlistId(null);
+      setOpenMenuSongId(null);
+    };
+    window.addEventListener('click', closeMenus);
+    return () => window.removeEventListener('click', closeMenus);
+  }, []);
+
+  useEffect(() => {
+    const savedBgId = localStorage.getItem('ws_bg_id');
+    const savedCustomUrl = localStorage.getItem('ws_custom_url');
+    const savedFontId = localStorage.getItem('ws_font_id');
+    const savedFontSize = localStorage.getItem('ws_font_size');
+
+    if (savedBgId) {
+      const foundBg = BACKGROUND_PRESETS.find((b) => b.id === savedBgId);
+      if (foundBg) setSelectedBg(foundBg);
+    }
+    if (savedCustomUrl && !savedCustomUrl.startsWith('blob:')) setCustomMediaUrl(savedCustomUrl);
+    if (savedFontId) {
+      const foundFont = FONT_OPTIONS.find((f) => f.id === savedFontId);
+      if (foundFont) setSlideFont(foundFont);
+    }
+    if (savedFontSize === 'large') setFontSize('large');
+  }, []);
+
+  useEffect(() => {
+    localStorage.setItem('ws_bg_id', selectedBg.id);
+    if (!customMediaUrl.startsWith('blob:')) {
+      try {
+        localStorage.setItem('ws_custom_url', customMediaUrl);
+      } catch {
+        // Ignore quota if large data URL
+      }
+    }
+    localStorage.setItem('ws_font_id', slideFont.id);
+    localStorage.setItem('ws_font_size', fontSize);
+  }, [selectedBg, customMediaUrl, slideFont, fontSize]);
+
+  useEffect(() => {
+    fetch('https://github.com/nothxnry/WorshipSlides-Public')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
-        if (!data || !Array.isArray(data.assets)) return;
-        const assets: { name: string; browser_download_url: string }[] = data.assets;
-        const latestVersion = (data.tag_name || '').replace(/^v/, '');
-        const pageFallback = data.html_url || RELEASES_PAGE_URL;
-
-        setReleaseInfo({
-          winUrl: assets.find((a) => a.name.endsWith('.exe'))?.browser_download_url || pageFallback,
-          macUrl: assets.find((a) => a.name.endsWith('.dmg'))?.browser_download_url || pageFallback,
-          linuxUrl:
-            assets.find((a) => a.name.endsWith('.AppImage'))?.browser_download_url ||
-            assets.find((a) => a.name.endsWith('.deb'))?.browser_download_url ||
-            pageFallback,
-          latestVersion,
-          hasUpdate: Boolean(latestVersion && latestVersion !== CURRENT_APP_VERSION),
-        });
+        if (!data?.tag_name) return;
+        const remoteVer = data.tag_name.replace(/^v/i, '');
+        if (parseVersion(remoteVer) > parseVersion(CURRENT_APP_VERSION)) {
+          setLatestRelease({
+            version: remoteVer,
+            url: data.html_url || 'https://github.com/nothxnry/WorshipSlides-Public',
+          });
+        }
       })
       .catch(() => {});
   }, []);
 
   useEffect(() => {
-    const onResize = () => setIsMobile(window.innerWidth < 680);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
-
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-  }, [theme]);
-
-  useEffect(() => {
-    localStorage.setItem('ws_record_history', String(recordHistory));
-  }, [recordHistory]);
-
-  useEffect(() => {
-    localStorage.setItem('ws_show_ccli_footer', String(showCcliFooter));
-    localStorage.setItem('ws_church_ccli_license', churchCcliLicense);
-  }, [showCcliFooter, churchCcliLicense]);
-
-  useEffect(() => {
-    const userId = session?.user?.id;
-    if (!userId) return;
-    const t = setTimeout(() => {
-      supabase
-        .from('church_settings')
-        .upsert({
-          user_id: userId,
-          church_ccli_license: churchCcliLicense,
-          show_ccli_footer: showCcliFooter,
-          default_bg_id: selectedBg?.id || 'rain',
-          slide_font_id: slideFont?.id || 'jost',
-          max_lines_per_slide: maxLinesPerSlide,
-          show_title_slides: showTitleSlides,
-          fade_enabled: fadeEnabled,
-          updated_at: new Date().toISOString(),
-        })
-        .then(() => {});
-    }, 600);
-    return () => clearTimeout(t);
-  }, [
-    session?.user?.id,
-    churchCcliLicense,
-    showCcliFooter,
-    selectedBg?.id,
-    slideFont?.id,
-    maxLinesPerSlide,
-    showTitleSlides,
-    fadeEnabled,
-  ]);
-
-  useEffect(() => {
-    supabase.auth.getSession().then((res: any) => setSession(res?.data?.session || null));
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((ev: any, s: any) => {
-      setSession(s);
-      if (ev === 'PASSWORD_RECOVERY') {
-        setAuthMode('recovery');
-        setAuthError('');
-        setAuthNotice('Enter your new password below.');
-      }
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session);
+      setAuthLoading(false);
     });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSession(session);
+    });
+
     return () => subscription.unsubscribe();
   }, []);
 
   useEffect(() => {
-    if (session && authMode !== 'recovery') fetchData();
-  }, [session, authMode]);
-
-  useEffect(() => {
-    if (!openMenuSongId && !openMenuSetlistId) return;
-    const closeMenus = () => {
-      setOpenMenuSongId(null);
-      setOpenMenuSetlistId(null);
-    };
-    window.addEventListener('click', closeMenus);
-    return () => window.removeEventListener('click', closeMenus);
-  }, [openMenuSongId, openMenuSetlistId]);
-
-  function handleChangeSongBg(songId: string, bgId: string) {
-    const updated = { ...songBgMap, [songId]: bgId };
-    setSongBgMap(updated);
-    localStorage.setItem('ws_song_bgs', JSON.stringify(updated));
-    supabase.from('songs').update({ default_bg_id: bgId }).eq('id', songId).then(() => {});
-  }
-
-  async function handleChangeSetlistItemBg(setlistItem: any, itemIdx: number, bgId: string) {
-    const entries = [...(setlistItem.song_ids || [])];
-    const target = entries[itemIdx];
-    if (target && typeof target === 'object') {
-      entries[itemIdx] = { ...target, bgId };
-    } else {
-      entries[itemIdx] = { type: 'song', id: target, bgId };
+    if (session) {
+      try {
+        const cachedSongs = JSON.parse(localStorage.getItem('ws_cache_songs') || 'null');
+        const cachedSetlists = JSON.parse(localStorage.getItem('ws_cache_setlists') || 'null');
+        if (Array.isArray(cachedSongs) && cachedSongs.length > 0) setSongs(cachedSongs);
+        if (Array.isArray(cachedSetlists) && cachedSetlists.length > 0) setSetlists(cachedSetlists);
+      } catch {
+        // Ignore cache error
+      }
+      fetchData();
     }
-    const updatedList = setlists.map((s) => (s.id === setlistItem.id ? { ...s, song_ids: entries } : s));
-    setSetlists(updatedList);
-    localStorage.setItem('ws_cache_setlists', JSON.stringify(updatedList));
-    await supabase.from('setlist').update({ song_ids: entries }).eq('id', setlistItem.id);
-  }
+  }, [session]);
 
   async function fetchData() {
-    const userId = session?.user?.id;
+    setLoading(true);
     const { data: songsData } = await supabase.from('songs').select('*').order('created_at', { ascending: false });
-    const { data: setlistData } = await supabase.from('setlist').select('*').order('created_at', { ascending: false });
+    const { data: setlistsData } = await supabase.from('setlist').select('*').order('created_at', { ascending: false });
     if (songsData) {
       setSongs(songsData);
-      localStorage.setItem('ws_cache_songs', JSON.stringify(songsData));
-      syncLicensesFromSongs(songsData);
-
-      const bgUpdates: Record<string, string> = { ...songBgMap };
-      songsData.forEach((s: any) => {
-        if (s.default_bg_id) bgUpdates[s.id] = s.default_bg_id;
-      });
-      setSongBgMap(bgUpdates);
-      localStorage.setItem('ws_song_bgs', JSON.stringify(bgUpdates));
+      try { localStorage.setItem('ws_cache_songs', JSON.stringify(songsData)); } catch {}
     }
-    if (setlistData) {
-      setSetlists(setlistData);
-      localStorage.setItem('ws_cache_setlists', JSON.stringify(setlistData));
+    if (setlistsData) {
+      setSetlists(setlistsData);
+      try { localStorage.setItem('ws_cache_setlists', JSON.stringify(setlistsData)); } catch {}
     }
-    if (userId) {
-      syncProjectionHistoryFromCloud(userId);
-      const { data: cfg } = await supabase
-        .from('church_settings')
-        .select('*')
-        .eq('user_id', userId)
-        .maybeSingle();
-      if (cfg) {
-        if (typeof cfg.church_ccli_license === 'string') setChurchCcliLicense(cfg.church_ccli_license);
-        if (typeof cfg.show_ccli_footer === 'boolean') setShowCcliFooter(cfg.show_ccli_footer);
-        if (typeof cfg.max_lines_per_slide === 'number') setMaxLinesPerSlide(cfg.max_lines_per_slide);
-        if (typeof cfg.show_title_slides === 'boolean') setShowTitleSlides(cfg.show_title_slides);
-        if (typeof cfg.fade_enabled === 'boolean') setFadeEnabled(cfg.fade_enabled);
-        if (cfg.default_bg_id) {
-          const foundBg = PRESET_BACKGROUNDS.find((b) => b.id === cfg.default_bg_id);
-          if (foundBg) setSelectedBg(foundBg);
-        }
-        if (cfg.slide_font_id) {
-          const foundFont = SLIDE_FONTS.find((f) => f.id === cfg.slide_font_id);
-          if (foundFont) setSlideFont(foundFont);
-        }
-      }
-    }
+    setLoading(false);
   }
-    async function handleAuth(e: React.FormEvent) {
+
+  async function handleAuthSubmit(e: React.FormEvent) {
     e.preventDefault();
     setAuthError('');
-    setAuthNotice('');
-    setAuthLoading(true);
+    setAuthMessage('');
+    setAuthSubmitting(true);
 
-    if (authMode === 'forgot') {
-      const redirectUrl = window.location.origin.startsWith('http')
-        ? window.location.origin
-        : undefined;
-      const { error } = await supabase.auth.resetPasswordForEmail(
-        email.trim(),
-        redirectUrl ? { redirectTo: redirectUrl } : undefined
-      );
-      setAuthLoading(false);
-      if (error) {
-        setAuthError(error.message);
-      } else {
-        setAuthNotice('Password reset link sent! Check your email inbox (and spam folder).');
-      }
-      return;
+    if (authMode === 'signin') {
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) setAuthError(error.message);
+    } else {
+      const { error } = await supabase.auth.signUp({ email, password });
+      if (error) setAuthError(error.message);
+      else setAuthMessage('Account created! You can now sign in (or check your email if confirmation is enabled).');
     }
-
-    if (authMode === 'recovery') {
-      const { error } = await supabase.auth.updateUser({ password: newPassword });
-      setAuthLoading(false);
-      if (error) {
-        setAuthError(error.message);
-      } else {
-        setNewPassword('');
-        setAuthMode('signin');
-        setAuthNotice('Password updated! You are now signed in.');
-      }
-      return;
-    }
-
-    const { error } = authMode === 'signup'
-      ? await supabase.auth.signUp({ email, password })
-      : await supabase.auth.signInWithPassword({ email, password });
-    setAuthLoading(false);
-    if (error) {
-      setAuthError(error.message);
-    } else if (authMode === 'signup') {
-      setAuthNotice('Account created! Check your email to confirm if required.');
-    }
+    setAuthSubmitting(false);
   }
 
   async function handleAddSong(e: React.FormEvent) {
     e.preventDefault();
-    if (!newSong?.title?.trim()) return;
-    const { data, error } = await supabase.from('songs').insert([{
-      title: newSong.title,
-      artist: newSong.artist,
-      key: newSong.key,
-      lyrics: formatLyricsForSlides(newSong.lyrics, maxLinesPerSlide),
-      ccli_number: newSong.ccliNumber || '',
-      copyright: newSong.copyright || '',
-      user_id: session?.user?.id,
-    }]).select();
+    if (!newSong.title.trim()) return;
+    const formattedLyrics = formatLyricsForSlides(newSong.lyrics, maxLinesPerSlide);
+    const { data, error } = await supabase
+      .from('songs')
+      .insert([{
+        title: newSong.title,
+        artist: newSong.artist,
+        key: newSong.key,
+        lyrics: formattedLyrics,
+        user_id: session.user.id,
+      }])
+      .select();
 
     if (!error) {
-      const createdId = data?.[0]?.id || newSong.title.trim();
-      if (newSong.ccliNumber?.trim() || newSong.copyright?.trim()) {
-        setSongLicense(createdId, {
-          ccliNumber: newSong.ccliNumber,
-          copyright: newSong.copyright,
-        });
-        setSongLicense(newSong.title.trim(), {
-          ccliNumber: newSong.ccliNumber,
-          copyright: newSong.copyright,
-        });
+      const createdSongId = data?.[0]?.id;
+      if (newSong.ccliNumber.trim() || newSong.copyright.trim()) {
+        const licensePayload = {
+          ccliNumber: newSong.ccliNumber.trim(),
+          copyright: newSong.copyright.trim(),
+        };
+        if (createdSongId) setSongLicense(createdSongId, licensePayload);
+        setSongLicense(newSong.title.trim(), licensePayload);
       }
-      setNewSong(null);
+      setNewSong({ title: '', artist: '', key: '', ccliNumber: '', copyright: '', lyrics: '' });
+      setIsAddSongOpen(false);
       fetchData();
     } else {
-      alert('Error saving song: ' + error.message);
+      alert('Error adding song: ' + error.message);
     }
   }
 
   async function handleUpdateSong(e: React.FormEvent) {
     e.preventDefault();
-    if (!editingSong?.title?.trim()) return;
-    const { error } = await supabase.from('songs').update({
-      title: editingSong.title,
-      artist: editingSong.artist,
-      key: editingSong.key,
-      lyrics: formatLyricsForSlides(editingSong.lyrics, maxLinesPerSlide),
-      ccli_number: editingSong.ccliNumber || '',
-      copyright: editingSong.copyright || '',
-    }).eq('id', editingSong.id);
+    if (!editingSong) return;
+    const formattedLyrics = formatLyricsForSlides(editingSong.lyrics, maxLinesPerSlide);
+    const { error } = await supabase
+      .from('songs')
+      .update({
+        title: editingSong.title,
+        artist: editingSong.artist,
+        key: editingSong.key,
+        lyrics: formattedLyrics,
+      })
+      .eq('id', editingSong.id);
 
     if (!error) {
       setSongLicense(editingSong.id, {
-        ccliNumber: editingSong.ccliNumber || '',
-        copyright: editingSong.copyright || '',
+        ccliNumber: (editingSong.ccliNumber || '').trim(),
+        copyright: (editingSong.copyright || '').trim(),
       });
       setEditingSong(null);
       fetchData();
@@ -414,35 +258,51 @@ export default function App() {
     }
   }
 
-  async function handleDeleteSong(songId: string) {
-    const { error } = await supabase.from('songs').delete().eq('id', songId);
+  async function handleDeleteSong(id: any) {
+    const { error } = await supabase.from('songs').delete().eq('id', id);
     if (!error) fetchData();
     else alert('Error deleting song: ' + error.message);
   }
 
-  async function handleCreateSetlist(e: React.FormEvent) {
+  async function handleAddSetlist(e: React.FormEvent) {
     e.preventDefault();
     if (!newSetlistTitle.trim()) return;
-    const { error } = await supabase.from('setlist').insert([{
-      title: newSetlistTitle,
-      song_ids: newSetlistItems,
-      user_id: session?.user?.id,
-    }]);
+    const cleanedItems = selectedSetlistItems.map((entry: any) => {
+      if (entry && typeof entry === 'object' && entry.type === 'song') {
+        const copy = { ...entry };
+        delete copy.audioUrl;
+        return copy;
+      }
+      return entry;
+    });
+    const { error } = await supabase
+      .from('setlist')
+      .insert([{ title: newSetlistTitle, song_ids: cleanedItems, user_id: session.user.id }]);
     if (!error) {
-      setShowNewSetlist(false);
+      setNewSetlistTitle('');
+      setSelectedSetlistItems([]);
+      setIsAddSetlistOpen(false);
       fetchData();
     } else {
-      alert('Error saving setlist: ' + error.message);
+      alert('Error creating setlist: ' + error.message);
     }
   }
 
   async function handleUpdateSetlist(e: React.FormEvent) {
     e.preventDefault();
-    if (!editingSetlist?.title?.trim()) return;
-    const { error } = await supabase.from('setlist').update({
-      title: editingSetlist.title,
-      song_ids: editingSetlist.song_ids || [],
-    }).eq('id', editingSetlist.id);
+    if (!editingSetlist) return;
+    const cleanedItems = editSetlistItems.map((entry: any) => {
+      if (entry && typeof entry === 'object' && entry.type === 'song') {
+        const copy = { ...entry };
+        delete copy.audioUrl;
+        return copy;
+      }
+      return entry;
+    });
+    const { error } = await supabase
+      .from('setlist')
+      .update({ title: editSetlistTitle, song_ids: cleanedItems })
+      .eq('id', editingSetlist.id);
     if (!error) {
       setEditingSetlist(null);
       fetchData();
@@ -451,219 +311,10 @@ export default function App() {
     }
   }
 
-  async function handleDeleteSetlist(setlistId: string) {
-    const { error } = await supabase.from('setlist').delete().eq('id', setlistId);
+  async function handleDeleteSetlist(id: any) {
+    const { error } = await supabase.from('setlist').delete().eq('id', id);
     if (!error) fetchData();
     else alert('Error deleting setlist: ' + error.message);
-  }
-
-  async function handleImportPptxToSetlist(file: File) {
-    try {
-      const slides = await parsePptxFile(file);
-      if (slides.length === 0) {
-        alert('No readable slides were found in that .pptx file.');
-        return;
-      }
-      const deckName = file.name.replace(/\.pptx$/i, '');
-      const customItems = slides.map((s) => {
-        const hasOrigBg = Boolean(s.backgroundDataUrl || s.backgroundColor);
-        return {
-          type: 'custom',
-          heading: s.title,
-          body: s.body,
-          position: 'center',
-          originalBgUrl: s.backgroundDataUrl || '',
-          originalBgColor: s.backgroundColor || '',
-          bgId: hasOrigBg ? 'pptx-original' : '',
-        };
-      });
-      const { error } = await supabase.from('setlist').insert([{
-        title: deckName,
-        song_ids: customItems,
-        user_id: session?.user?.id,
-      }]);
-      if (!error) {
-        fetchData();
-      } else {
-        alert('Error importing PowerPoint setlist: ' + error.message);
-      }
-    } catch {
-      alert('Could not read that .pptx file—make sure it is a standard PowerPoint .pptx presentation.');
-    }
-  }
-
-  async function handleImportPptxAsSong(file: File) {
-    try {
-      const slides = await parsePptxFile(file);
-      if (slides.length === 0) {
-        alert('No readable text slides were found in that .pptx file.');
-        return;
-      }
-      const songName = file.name.replace(/\.pptx$/i, '');
-      const lyricsText = slides
-        .map((s) => [s.title, s.body].filter(Boolean).join('\n'))
-        .join('\n\n');
-      setNewSong({
-        title: songName,
-        artist: '',
-        key: '',
-        ccliNumber: '',
-        copyright: '',
-        lyrics: lyricsText,
-      });
-    } catch {
-      alert('Could not read that .pptx file—make sure it is a standard PowerPoint .pptx presentation.');
-    }
-  }
-
-  function handleExportSetlistPptx(setlistItem: any) {
-    function handleExportWorshipBundle(setlistItem: any) {
-    exportWorshipBundle(setlistItem, songs);
-  }
-
-  async function handleImportWorshipBundle(file: File) {
-    try {
-      const bundle = await parseWorshipBundleFile(file);
-      const idMap: Record<string, string> = {};
-      const updatedSongsList = [...songs];
-
-      for (const emb of bundle.embeddedSongs || []) {
-        const existingMatch = updatedSongsList.find(
-          (s) =>
-            s.id === emb.id ||
-            ((s.title || '').trim().toLowerCase() === (emb.title || '').trim().toLowerCase() &&
-              (s.artist || '').trim().toLowerCase() === (emb.artist || '').trim().toLowerCase())
-        );
-
-        if (existingMatch) {
-          idMap[emb.id] = existingMatch.id;
-        } else {
-          const localFallbackId = `offline-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-          const newSongRecord = {
-            id: localFallbackId,
-            title: emb.title,
-            artist: emb.artist || '',
-            key: emb.key || '',
-            lyrics: emb.lyrics || '',
-            ccli_number: emb.ccli_number || '',
-            copyright: emb.copyright || '',
-            default_bg_id: emb.default_bg_id || '',
-          };
-
-          try {
-            const { data } = await supabase
-              .from('songs')
-              .insert([{
-                title: emb.title,
-                artist: emb.artist || '',
-                key: emb.key || '',
-                lyrics: emb.lyrics || '',
-                ccli_number: emb.ccli_number || '',
-                copyright: emb.copyright || '',
-                default_bg_id: emb.default_bg_id || '',
-                user_id: session?.user?.id,
-              }])
-              .select();
-            if (data?.[0]?.id) {
-              newSongRecord.id = data[0].id;
-            }
-          } catch {
-            // Offline mode fallback
-          }
-
-          idMap[emb.id] = newSongRecord.id;
-          updatedSongsList.unshift(newSongRecord);
-          if (emb.ccli_number || emb.copyright) {
-            setSongLicense(newSongRecord.id, {
-              ccliNumber: emb.ccli_number || '',
-              copyright: emb.copyright || '',
-            });
-          }
-        }
-      }
-
-      setSongs(updatedSongsList);
-      localStorage.setItem('ws_cache_songs', JSON.stringify(updatedSongsList));
-
-      const remappedItems = bundle.items.map((entry: any) => {
-        if (typeof entry === 'string') {
-          return { type: 'song', id: idMap[entry] || entry, bgId: '' };
-        }
-        if (entry && typeof entry === 'object' && entry.type === 'song') {
-          return { ...entry, id: idMap[entry.id] || entry.id };
-        }
-        return entry;
-      });
-
-      const offlineSetlist = {
-        id: `offline-setlist-${Date.now()}`,
-        title: bundle.setlistTitle,
-        song_ids: remappedItems,
-      };
-
-      try {
-        const { data, error } = await supabase
-          .from('setlist')
-          .insert([{
-            title: bundle.setlistTitle,
-            song_ids: remappedItems,
-            user_id: session?.user?.id,
-          }])
-          .select();
-        if (!error && data?.[0]) {
-          fetchData();
-          return;
-        }
-      } catch {
-        // Offline mode fallback
-      }
-
-      const nextSetlists = [offlineSetlist, ...setlists];
-      setSetlists(nextSetlists);
-      localStorage.setItem('ws_cache_setlists', JSON.stringify(nextSetlists));
-    } catch (err: any) {
-      alert(err?.message || 'Could not import that .worship bundle file.');
-    }
-  }
-
-    const out: Array<{ title: string; body: string; isTitle?: boolean }> = [];
-    (setlistItem.song_ids || []).forEach((entry: any) => {
-      if (entry && typeof entry === 'object' && entry.type === 'custom') {
-        const bodyText = Array.isArray(entry.elements) && entry.elements.length > 0
-          ? entry.elements.slice(1).map((el: any) => el.text).join('\n')
-          : (entry.isCountdown ? 'Countdown Slide' : (entry.body || ''));
-        out.push({
-          title: entry.heading || '',
-          body: bodyText,
-          isTitle: false,
-        });
-      } else {
-        const songId = entry && typeof entry === 'object' ? entry.id : entry;
-        const song = songs.find((s) => s.id === songId);
-        if (song) {
-          if (showTitleSlides) {
-            out.push({ title: song.title, body: song.artist || '', isTitle: true });
-          }
-          formatLyricsForSlides(song.lyrics || '', maxLinesPerSlide)
-            .split('\n\n')
-            .filter(Boolean)
-            .forEach((stanza: string) => out.push({ title: '', body: stanza, isTitle: false }));
-        }
-      }
-    });
-    downloadAsPptx(setlistItem.title || 'WorshipSlides-Setlist', out);
-  }
-
-  function handleExportSongPptx(song: any) {
-    const out: Array<{ title: string; body: string; isTitle?: boolean }> = [];
-    if (showTitleSlides) {
-      out.push({ title: song.title, body: song.artist || '', isTitle: true });
-    }
-    formatLyricsForSlides(song.lyrics || '', maxLinesPerSlide)
-      .split('\n\n')
-      .filter(Boolean)
-      .forEach((stanza: string) => out.push({ title: '', body: stanza, isTitle: false }));
-    downloadAsPptx(song.title || 'WorshipSlides-Song', out);
   }
   function handleExportWorshipBundle(setlistItem: any) {
     exportWorshipBundle(setlistItem, songs);
@@ -716,7 +367,7 @@ export default function App() {
               newSongRecord.id = data[0].id;
             }
           } catch {
-            // Offline mode fallback
+            // Offline fallback
           }
 
           idMap[emb.id] = newSongRecord.id;
@@ -731,7 +382,7 @@ export default function App() {
       }
 
       setSongs(updatedSongsList);
-      localStorage.setItem('ws_cache_songs', JSON.stringify(updatedSongsList));
+      try { localStorage.setItem('ws_cache_songs', JSON.stringify(updatedSongsList)); } catch {}
 
       const remappedItems = bundle.items.map((entry: any) => {
         if (typeof entry === 'string') {
@@ -763,301 +414,334 @@ export default function App() {
           return;
         }
       } catch {
-        // Offline mode fallback
+        // Offline fallback
       }
 
       const nextSetlists = [offlineSetlist, ...setlists];
       setSetlists(nextSetlists);
-      localStorage.setItem('ws_cache_setlists', JSON.stringify(nextSetlists));
+      try { localStorage.setItem('ws_cache_setlists', JSON.stringify(nextSetlists)); } catch {}
     } catch (err: any) {
       alert(err?.message || 'Could not import that .worship bundle file.');
     }
   }
 
   function buildSlidesForSong(song: any, bgId = '') {
-   
-    const effectiveBgId = bgId || songBgMap[song.id] || song.default_bg_id || '';
+    const resolvedBg = bgId || songBgMap[song.id] || song.default_bg_id || '';
     const licenses = getSongLicenses();
     const meta = licenses[song.id] || licenses[song.title] || {};
-    const ccliNumber = song.ccli_number || song.ccliNumber || meta.ccliNumber || '';
+    const ccliNumber = song.ccli_number || meta.ccliNumber || '';
     const copyright = song.copyright || meta.copyright || '';
 
-    const slides: any[] = [];
+    const sectionSlides = splitLyricsWithSections(song.lyrics || '', maxLinesPerSlide);
+    const slidesList: any[] = [];
+
     if (showTitleSlides) {
-      slides.push({
+      slidesList.push({
+        type: 'title',
         title: song.title,
         subtitle: song.artist || '',
-        isTitleSlide: true,
         sectionLabel: 'Title',
         sectionColor: '#3B82F6',
-        bgId: effectiveBgId,
+        isTitleSlide: true,
+        bgId: resolvedBg,
         ccliNumber,
         copyright,
       });
     }
 
-    const parsedSlides = splitLyricsWithSections(song.lyrics || '', maxLinesPerSlide);
-    parsedSlides.forEach((p) => {
-      slides.push({
+    sectionSlides.forEach((sec) => {
+      slidesList.push({
+        type: 'lyric',
         title: song.title,
-        text: p.text,
-        sectionLabel: p.sectionLabel,
-        sectionColor: p.sectionColor,
+        text: sec.text,
+        sectionLabel: sec.sectionLabel,
+        sectionColor: sec.sectionColor,
         isTitleSlide: false,
-        bgId: effectiveBgId,
+        bgId: resolvedBg,
         ccliNumber,
         copyright,
       });
     });
-    return slides;
+
+    if (slidesList.length === 0) {
+      slidesList.push({
+        type: 'title',
+        title: song.title,
+        subtitle: song.artist || '',
+        sectionLabel: 'Title',
+        sectionColor: '#3B82F6',
+        isTitleSlide: true,
+        bgId: resolvedBg,
+        ccliNumber,
+        copyright,
+      });
+    }
+
+    return slidesList;
   }
 
-  function startPresentationFromSetlist(setlistItem: any) {
-    const slides: any[] = [];
-    const projectedSongs: any[] = [];
+  function buildSlidesForSetlist(item: any) {
+    const entries = item.song_ids || [];
+    const slidesList: any[] = [];
 
-    (setlistItem.song_ids || []).forEach((entry: any) => {
+    entries.forEach((entry: any) => {
       if (entry && typeof entry === 'object' && entry.type === 'custom') {
-        slides.push({
-          title: entry.heading || setlistItem.title,
-          heading: entry.heading,
-          text: entry.body,
-          elements: entry.elements || undefined,
+        slidesList.push({
+          type: 'custom',
+          heading: entry.heading || '',
+          text: entry.body || '',
+          elements: Array.isArray(entry.elements) ? entry.elements : undefined,
           isCustomSlide: true,
           isCountdown: Boolean(entry.isCountdown),
           durationSeconds: entry.durationSeconds || 300,
           position: entry.position || 'center',
+          bgId: entry.bgId || '',
+          customBgUrl: entry.customBgUrl || '',
           originalBgUrl: entry.originalBgUrl || '',
           originalBgColor: entry.originalBgColor || '',
-          bgId: entry.bgId || '',
-          audioUrl: entry.audioUrl || '',
-          audioName: entry.audioName || '',
-          audioLoop: entry.audioLoop !== false,
         });
-      } else {
-        const songId = entry && typeof entry === 'object' ? entry.id : entry;
-        const bgId = entry && typeof entry === 'object' ? (entry.bgId || '') : '';
-        const song = songs.find((s) => s.id === songId);
-        if (song) {
-          projectedSongs.push(song);
-          const songSlides = buildSlidesForSong(song, bgId);
-          if (songSlides.length > 0 && (entry?.audioUrl || song.audioUrl)) {
-            songSlides[0].audioUrl = entry?.audioUrl || song.audioUrl;
-            songSlides[0].audioName = entry?.audioName || song.audioName || song.title;
-            songSlides[0].audioLoop = true;
-          }
-          slides.push(...songSlides);
-        }
+        return;
+      }
+
+      const songId = entry && typeof entry === 'object' ? entry.id : entry;
+      const songBgId = entry && typeof entry === 'object' ? entry.bgId || '' : '';
+      const songCustomBg = entry && typeof entry === 'object' ? entry.customBgUrl || '' : '';
+      const songAudioUrl = entry && typeof entry === 'object' ? entry.audioUrl || '' : '';
+      const songAudioName = entry && typeof entry === 'object' ? entry.audioName || '' : '';
+      const song = songs.find((s) => s.id === songId);
+      if (song) {
+        const songSlides = buildSlidesForSong(song, songBgId).map((sl, sIdx) =>
+          sIdx === 0 && songAudioUrl
+            ? { ...sl, customBgUrl: songCustomBg, audioUrl: songAudioUrl, audioName: songAudioName }
+            : { ...sl, customBgUrl: songCustomBg }
+        );
+        slidesList.push(...songSlides);
       }
     });
 
-    if (slides.length > 0) {
-      if (recordHistory && projectedSongs.length > 0) {
-        logProjectedSongs(projectedSongs, setlistItem.title, session?.user?.id);
+    return slidesList;
+  }
+
+  function presentSetlist(item: any) {
+    const slidesList = buildSlidesForSetlist(item);
+    if (slidesList.length === 0) {
+      alert('This setlist is empty. Edit it to add songs or custom slides.');
+      return;
+    }
+
+    if (recordHistory) {
+      const entries = item.song_ids || [];
+      const seenSongIds = new Set<string>();
+      entries.forEach((entry: any) => {
+        if (entry && typeof entry === 'object' && entry.type === 'custom') return;
+        const songId = entry && typeof entry === 'object' ? entry.id : entry;
+        if (!songId || seenSongIds.has(String(songId))) return;
+        seenSongIds.add(String(songId));
+        const song = songs.find((s) => s.id === songId);
+        if (song) logSongProjection(song, item.title || 'Setlist');
+      });
+    }
+
+    setPresentingSlides(slidesList);
+    setCurrentSlideIdx(0);
+  }
+
+  function presentSingleSong(song: any) {
+    if (recordHistory) {
+      logSongProjection(song, 'Single Song');
+    }
+    setPresentingSlides(buildSlidesForSong(song));
+    setCurrentSlideIdx(0);
+  }
+
+  function handleChangeSongBg(songId: string, bgId: string) {
+    setSongBgMap((prev) => ({ ...prev, [songId]: bgId }));
+  }
+
+  async function handleChangeSetlistItemBg(setlistItem: any, itemIdx: number, bgId: string) {
+    const updatedItems = (setlistItem.song_ids || []).map((entry: any, i: number) => {
+      if (i !== itemIdx) return entry;
+      if (entry && typeof entry === 'object') return { ...entry, bgId, customBgUrl: '' };
+      return { type: 'song', id: entry, bgId, customBgUrl: '' };
+    });
+
+    setSetlists((prev) => prev.map((s) => (s.id === setlistItem.id ? { ...s, song_ids: updatedItems } : s)));
+    await supabase.from('setlist').update({ song_ids: updatedItems }).eq('id', setlistItem.id);
+  }
+
+  async function handleImportPptxToSetlist(file: File) {
+    try {
+      const { importPptxSlides } = await import('./pptxHelper');
+      const { title, slides } = await importPptxSlides(file);
+      if (slides.length === 0) {
+        alert('No readable slides found inside that PowerPoint file.');
+        return;
       }
-      setCurrentSlideIdx(0);
-      setPresentingSlides(slides);
-    } else {
-      alert('This setlist is empty—click the 3 dots to edit it and add songs or custom slides.');
+      const { error } = await supabase
+        .from('setlist')
+        .insert([{ title, song_ids: slides, user_id: session.user.id }]);
+      if (!error) {
+        fetchData();
+      } else {
+        alert('Error saving imported PowerPoint setlist: ' + error.message);
+      }
+    } catch (err: any) {
+      alert('Could not read PowerPoint file: ' + (err?.message || 'Invalid .pptx'));
     }
   }
 
-  function startSingleSongPresentation(song: any) {
-    const slides = buildSlidesForSong(song, songBgMap[song.id] || '');
-    if (slides.length > 0) {
-      if (recordHistory) {
-        logProjectedSongs([song], 'Single Song', session?.user?.id);
+  async function handleImportPptxAsSong(file: File) {
+    try {
+      const { importPptxSlides } = await import('./pptxHelper');
+      const { title, slides } = await importPptxSlides(file);
+      const lyrics = slides
+        .map((s: any) => [s.heading, s.body].filter(Boolean).join('\n'))
+        .filter(Boolean)
+        .join('\n\n');
+
+      if (!lyrics.trim()) {
+        alert('No text found inside that PowerPoint file.');
+        return;
       }
-      setCurrentSlideIdx(0);
-      setPresentingSlides(slides);
+
+      const { error } = await supabase
+        .from('songs')
+        .insert([{ title, artist: '', key: '', lyrics, user_id: session.user.id }]);
+      if (!error) {
+        fetchData();
+      } else {
+        alert('Error saving imported song: ' + error.message);
+      }
+    } catch (err: any) {
+      alert('Could not read PowerPoint file: ' + (err?.message || 'Invalid .pptx'));
     }
   }
 
-  const parsedCustom = parseCustomMedia(customMediaUrl, uploadedMediaKind);
-  const hasValidCustomMedia = parsedCustom.kind !== 'none' && !customMediaFailed;
-  const hasMediaBackground = Boolean(hasValidCustomMedia || selectedBg.type === 'video');
+  async function handleExportSetlistPptx(setlistItem: any) {
+    try {
+      const { exportSlidesToPptx } = await import('./pptxHelper');
+      const slidesList = buildSlidesForSetlist(setlistItem);
+      if (slidesList.length === 0) {
+        alert('This setlist is empty.');
+        return;
+      }
+      await exportSlidesToPptx(setlistItem.title || 'WorshipSlides-Setlist', slidesList);
+    } catch (err: any) {
+      alert('Could not export PowerPoint: ' + (err?.message || 'Export failed'));
+    }
+  }
 
-  if (presentingSlides) {
+  async function handleExportSongPptx(song: any) {
+    try {
+      const { exportSlidesToPptx } = await import('./pptxHelper');
+      const slidesList = buildSlidesForSong(song);
+      await exportSlidesToPptx(song.title || 'WorshipSlides-Song', slidesList);
+    } catch (err: any) {
+      alert('Could not export PowerPoint: ' + (err?.message || 'Export failed'));
+    }
+  }
+
+  function openEditSongModal(song: any) {
+    const licenses = getSongLicenses();
+    const meta = licenses[song.id] || licenses[song.title] || {};
+    setEditingSong({
+      ...song,
+      ccliNumber: song.ccli_number || meta.ccliNumber || '',
+      copyright: song.copyright || meta.copyright || '',
+    });
+  }
+
+  function openEditSetlistModal(item: any) {
+    setEditingSetlist(item);
+    setEditSetlistTitle(item.title);
+    setEditSetlistItems([...(item.song_ids || [])]);
+  }
+
+  const filteredSongs = songs.filter(
+    (s) =>
+      (s.title || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (s.artist || '').toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
+  const hasValidCustomMedia = customMediaUrl.trim().length > 0 && !customMediaFailed;
+  const hasMediaBackground = hasValidCustomMedia || selectedBg.type === 'video';
+
+  if (authLoading) {
     return (
-      <Presenter
-        slides={presentingSlides}
-        currentIdx={currentSlideIdx}
-        setCurrentIdx={setCurrentSlideIdx}
-        onClose={() => setPresentingSlides(null)}
-        defaultBg={selectedBg}
-        presets={PRESET_BACKGROUNDS}
-        customMediaUrl={customMediaUrl}
-        uploadedMediaKind={uploadedMediaKind}
-        customMediaFailed={customMediaFailed}
-        setCustomMediaFailed={setCustomMediaFailed}
-        overlayDarkness={overlayDarkness}
-        slideFont={slideFont}
-        fontSize={fontSize}
-        fadeEnabled={fadeEnabled}
-        showCcliFooter={showCcliFooter}
-        churchCcliLicense={churchCcliLicense}
-      />
+      <div className="ambient-mesh" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        <p style={{ color: 'var(--muted)', fontSize: '0.95rem' }}>Loading WorshipSlides...</p>
+      </div>
     );
   }
 
-  if (!session || authMode === 'recovery') {
-    const isWebBrowser = !window.location.protocol.startsWith('file');
-
+  if (!session) {
     return (
-      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.5rem', position: 'relative' }}>
-        <button
-          onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
-          className="liquid-glass"
-          style={{ position: 'absolute', top: '1.25rem', right: '1.25rem', padding: '0.6rem', borderRadius: '0.8rem', color: 'var(--ink)', display: 'flex' }}
-        >
-          {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
-        </button>
-
-        <div className="liquid-glass" style={{ width: '100%', maxWidth: '400px', borderRadius: '1.5rem', padding: '2.5rem 2rem' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', marginBottom: '2rem' }}>
-            <div style={{ marginBottom: '1rem' }}>
-              <BrandLogo size={46} />
+      <div className="ambient-mesh" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.25rem' }}>
+        <div className="liquid-modal" style={{ borderRadius: '1.5rem', maxWidth: '410px', width: '100%', padding: '2.25rem' }}>
+          <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
+            <div style={{ width: '48px', height: '48px', borderRadius: '14px', background: 'var(--accent)', color: 'var(--accent-text)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: '0.85rem' }}>
+              <Sparkles size={22} />
             </div>
-            <h1 className="font-display" style={{ fontSize: '1.65rem', fontWeight: 700, color: 'var(--ink)' }}>
-              {authMode === 'recovery'
-                ? 'Set new password'
-                : authMode === 'forgot'
-                ? 'Reset password'
-                : authMode === 'signup'
-                ? 'Create an account'
-                : 'WorshipSlides'}
-            </h1>
-            <p style={{ fontSize: '0.875rem', color: 'var(--muted)', marginTop: '0.35rem' }}>
-              {authMode === 'recovery'
-                ? 'Choose a new password for your account'
-                : authMode === 'forgot'
-                ? 'Enter your email and we will send a reset link'
-                : authMode === 'signup'
-                ? 'Set up your worship projection workspace'
-                : 'Sign in to manage setlists and live slides'}
+            <h1 className="font-display" style={{ fontSize: '1.5rem', fontWeight: 700, letterSpacing: '-0.02em' }}>WorshipSlides</h1>
+            <p style={{ fontSize: '0.875rem', color: 'var(--muted)', marginTop: '0.25rem' }}>
+              {authMode === 'signin' ? 'Sign in to access your church library' : 'Create your WorshipSlides account'}
             </p>
           </div>
 
-          {authError && (
-            <div style={{ marginBottom: '1.25rem', padding: '0.75rem 1rem', borderRadius: '0.75rem', background: 'rgba(220,38,38,0.1)', border: '1px solid rgba(220,38,38,0.3)', color: '#EF4444', fontSize: '0.825rem' }}>
-              {authError}
-            </div>
-          )}
+          <div className="liquid-pill" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', padding: '0.25rem', borderRadius: '0.85rem', marginBottom: '1.25rem' }}>
+            <button
+              type="button"
+              onClick={() => { setAuthMode('signin'); setAuthError(''); setAuthMessage(''); }}
+              style={{
+                padding: '0.5rem', borderRadius: '0.65rem', fontSize: '0.825rem', fontWeight: 600,
+                background: authMode === 'signin' ? 'var(--surface-solid)' : 'transparent',
+                color: authMode === 'signin' ? 'var(--ink)' : 'var(--muted)',
+                boxShadow: authMode === 'signin' ? '0 2px 6px rgba(0,0,0,0.06)' : 'none',
+              }}
+            >
+              Sign In
+            </button>
+            <button
+              type="button"
+              onClick={() => { setAuthMode('signup'); setAuthError(''); setAuthMessage(''); }}
+              style={{
+                padding: '0.5rem', borderRadius: '0.65rem', fontSize: '0.825rem', fontWeight: 600,
+                background: authMode === 'signup' ? 'var(--surface-solid)' : 'transparent',
+                color: authMode === 'signup' ? 'var(--ink)' : 'var(--muted)',
+                boxShadow: authMode === 'signup' ? '0 2px 6px rgba(0,0,0,0.06)' : 'none',
+              }}
+            >
+              Create Account
+            </button>
+          </div>
 
-          {authNotice && (
-            <div style={{ marginBottom: '1.25rem', padding: '0.75rem 1rem', borderRadius: '0.75rem', background: 'rgba(22,163,74,0.12)', border: '1px solid rgba(22,163,74,0.35)', color: '#16A34A', fontSize: '0.825rem' }}>
-              {authNotice}
-            </div>
-          )}
+          <form onSubmit={handleAuthSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+            <input type="email" required placeholder="Email address" value={email} onChange={(e) => setEmail(e.target.value)} />
+            <input type="password" required minLength={6} placeholder="Password (min. 6 characters)" value={password} onChange={(e) => setPassword(e.target.value)} />
 
-          <form onSubmit={handleAuth} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            {authMode === 'recovery' ? (
-              <div>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 500, color: 'var(--muted)', marginBottom: '0.35rem' }}>New Password</label>
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="At least 6 characters"
-                />
-              </div>
-            ) : (
-              <>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 500, color: 'var(--muted)', marginBottom: '0.35rem' }}>Email address</label>
-                  <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@church.org" />
-                </div>
+            {authError && <p style={{ fontSize: '0.8rem', color: '#DC2626', background: 'rgba(220,38,38,0.08)', padding: '0.6rem 0.75rem', borderRadius: '0.6rem' }}>{authError}</p>}
+            {authMessage && <p style={{ fontSize: '0.8rem', color: '#16A34A', background: 'rgba(22,163,74,0.08)', padding: '0.6rem 0.75rem', borderRadius: '0.6rem' }}>{authMessage}</p>}
 
-                {authMode !== 'forgot' && (
-                  <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
-                      <label style={{ fontSize: '0.8rem', fontWeight: 500, color: 'var(--muted)' }}>Password</label>
-                      {authMode === 'signin' && (
-                        <button
-                          type="button"
-                          onClick={() => { setAuthMode('forgot'); setAuthError(''); setAuthNotice(''); }}
-                          style={{ fontSize: '0.75rem', color: 'var(--accent)', fontWeight: 600 }}
-                        >
-                          Forgot password?
-                        </button>
-                      )}
-                    </div>
-                    <input type="password" required value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
-                  </div>
-                )}
-              </>
-            )}
-
-            <button type="submit" disabled={authLoading} style={{ marginTop: '0.5rem', width: '100%', padding: '0.75rem', borderRadius: '0.8rem', background: 'var(--accent)', color: 'var(--accent-text)', fontWeight: 600, fontSize: '0.9rem' }}>
-              {authLoading
-                ? 'Please wait...'
-                : authMode === 'recovery'
-                ? 'Update Password'
-                : authMode === 'forgot'
-                ? 'Send Reset Link'
-                : authMode === 'signup'
-                ? 'Create Account'
-                : 'Sign In'}
+            <button
+              type="submit"
+              disabled={authSubmitting}
+              style={{ marginTop: '0.25rem', width: '100%', padding: '0.75rem', borderRadius: '0.8rem', background: 'var(--accent)', color: 'var(--accent-text)', fontWeight: 600, fontSize: '0.9rem' }}
+            >
+              {authSubmitting ? 'Please wait...' : authMode === 'signin' ? 'Sign In' : 'Create Account'}
             </button>
           </form>
 
-          <div style={{ marginTop: '1.5rem', paddingTop: '1.25rem', borderTop: '1px solid var(--border-outer)', textAlign: 'center' }}>
-            {authMode === 'forgot' || authMode === 'recovery' ? (
-              <button
-                type="button"
-                onClick={() => { setAuthMode('signin'); setAuthError(''); setAuthNotice(''); }}
-                style={{ fontSize: '0.85rem', color: 'var(--accent)', fontWeight: 600 }}
+          {!isElectronApp && (
+            <div style={{ marginTop: '1.5rem', paddingTop: '1.25rem', borderTop: '1px solid var(--border-outer)', textAlign: 'center' }}>
+              <a
+                href="https://github.com/nothxnry/WorshipSlides-Public"
+                target="_blank"
+                rel="noreferrer"
+                className="liquid-pill"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', padding: '0.5rem 0.9rem', borderRadius: '0.75rem', fontSize: '0.78rem', fontWeight: 600, color: 'var(--ink)', textDecoration: 'none' }}
               >
-                Back to Sign in
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => { setAuthMode(authMode === 'signup' ? 'signin' : 'signup'); setAuthError(''); setAuthNotice(''); }}
-                style={{ fontSize: '0.85rem', color: 'var(--muted)' }}
-              >
-                {authMode === 'signup' ? 'Already have an account? ' : "Don't have an account? "}
-                <span style={{ color: 'var(--accent)', fontWeight: 600 }}>{authMode === 'signup' ? 'Sign in' : 'Sign up'}</span>
-              </button>
-            )}
-          </div>
-
-          {isWebBrowser && (
-            <div style={{ marginTop: '1.1rem', paddingTop: '1rem', borderTop: '1px solid var(--border-outer)', textAlign: 'center' }}>
-              <div style={{ fontSize: '0.74rem', color: 'var(--muted)', marginBottom: '0.5rem' }}>
-                Download Desktop App
-              </div>
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', justifyContent: 'center' }}>
-                <a
-                  href={releaseInfo.winUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="liquid-pill"
-                  style={{ flex: '1 1 30%', padding: '0.45rem 0.55rem', borderRadius: '0.65rem', fontSize: '0.75rem', fontWeight: 600, color: 'var(--ink)', textDecoration: 'none', textAlign: 'center', whiteSpace: 'nowrap' }}
-                >
-                  Windows (.exe)
-                </a>
-                <a
-                  href={releaseInfo.macUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="liquid-pill"
-                  style={{ flex: '1 1 30%', padding: '0.45rem 0.55rem', borderRadius: '0.65rem', fontSize: '0.75rem', fontWeight: 600, color: 'var(--ink)', textDecoration: 'none', textAlign: 'center', whiteSpace: 'nowrap' }}
-                >
-                  macOS (.dmg)
-                </a>
-                <a
-                  href={releaseInfo.linuxUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="liquid-pill"
-                  style={{ flex: '1 1 30%', padding: '0.45rem 0.55rem', borderRadius: '0.65rem', fontSize: '0.75rem', fontWeight: 600, color: 'var(--ink)', textDecoration: 'none', textAlign: 'center', whiteSpace: 'nowrap' }}
-                >
-                  Linux (.AppImage)
-                </a>
-              </div>
+                <Monitor size={14} /> Download Desktop App (Windows / Mac / Linux)
+              </a>
             </div>
           )}
         </div>
@@ -1065,163 +749,112 @@ export default function App() {
     );
   }
 
-  const filteredSongs = songs.filter((s) =>
-    (s.title || '').toLowerCase().includes(searchQuery.toLowerCase()) ||
-    (s.artist || '').toLowerCase().includes(searchQuery.toLowerCase())
-  );
-
-  const isDesktopApp = window.location.protocol.startsWith('file');
-  const getPlatformUpdateUrl = () => {
-    const ua = navigator.userAgent.toLowerCase();
-    if (ua.includes('win')) return releaseInfo.winUrl;
-    if (ua.includes('mac')) return releaseInfo.macUrl;
-    if (ua.includes('linux')) return releaseInfo.linuxUrl;
-    return RELEASES_PAGE_URL;
-  };
-
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', color: 'var(--ink)' }}>
-      <header className="liquid-glass" style={{ position: 'sticky', top: 0, zIndex: 20, borderTop: 'none', borderLeft: 'none', borderRight: 'none' }}>
-        <div style={{
-          maxWidth: '58rem',
-          margin: '0 auto',
-          padding: isMobile ? '0.65rem 0.85rem' : '0.85rem 1.5rem',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'nowrap',
-          gap: isMobile ? '0.45rem' : '0.75rem'
-        }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '0.65rem' : '1.25rem', minWidth: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexShrink: 0 }}>
-              <BrandLogo size={isMobile ? 26 : 28} />
-              {!isMobile && (
-                <span className="font-display" style={{ fontSize: '1.2rem', fontWeight: 700 }}>WorshipSlides</span>
-              )}
+    <div className="ambient-mesh" style={{ minHeight: '100vh', color: 'var(--ink)' }}>
+      <header className="liquid-nav" style={{ position: 'sticky', top: 0, zIndex: 20 }}>
+        <div style={{ maxWidth: '960px', margin: '0 auto', padding: '0.85rem 1.25rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+            <div style={{ width: '32px', height: '32px', borderRadius: '9px', background: 'var(--accent)', color: 'var(--accent-text)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              <Sparkles size={16} />
             </div>
-
-            <nav className="liquid-pill" style={{ display: 'flex', padding: '0.2rem', borderRadius: '0.75rem', gap: '0.15rem', flexShrink: 0 }}>
-              <button
-                onClick={() => setActiveTab('setlists')}
-                style={{
-                  padding: isMobile ? '0.35rem 0.65rem' : '0.4rem 0.9rem',
-                  borderRadius: '0.55rem',
-                  fontSize: isMobile ? '0.78rem' : '0.85rem',
-                  fontWeight: 600,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  whiteSpace: 'nowrap',
-                  background: activeTab === 'setlists' ? 'var(--surface-solid)' : 'transparent',
-                  color: activeTab === 'setlists' ? 'var(--ink)' : 'var(--muted)',
-                  boxShadow: activeTab === 'setlists' ? '0 2px 6px rgba(0,0,0,0.06)' : 'none'
-                }}
-              >
-                <ListMusic size={14} /> Setlists
-              </button>
-              <button
-                onClick={() => setActiveTab('songs')}
-                style={{
-                  padding: isMobile ? '0.35rem 0.65rem' : '0.4rem 0.9rem',
-                  borderRadius: '0.55rem',
-                  fontSize: isMobile ? '0.78rem' : '0.85rem',
-                  fontWeight: 600,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  whiteSpace: 'nowrap',
-                  background: activeTab === 'songs' ? 'var(--surface-solid)' : 'transparent',
-                  color: activeTab === 'songs' ? 'var(--ink)' : 'var(--muted)',
-                  boxShadow: activeTab === 'songs' ? '0 2px 6px rgba(0,0,0,0.06)' : 'none'
-                }}
-              >
-                <Music size={14} /> Songs ({songs.length})
-              </button>
-            </nav>
+            <span className="font-display" style={{ fontWeight: 700, fontSize: '1.1rem', letterSpacing: '-0.02em' }}>WorshipSlides</span>
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? '0.35rem' : '0.5rem', flexShrink: 0 }}>
-            {isDesktopApp && releaseInfo.hasUpdate && (
-              <a
-                href={getPlatformUpdateUrl()}
-                target="_blank"
-                rel="noreferrer"
-                title={`Download WorshipSlides v${releaseInfo.latestVersion}`}
-                style={{
-                  padding: isMobile ? '0.35rem 0.55rem' : '0.38rem 0.75rem',
-                  borderRadius: '999px',
-                  fontSize: '0.74rem',
-                  fontWeight: 700,
-                  background: 'var(--accent)',
-                  color: 'var(--accent-text)',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.3rem',
-                  textDecoration: 'none',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                <Download size={13} />
-                {isMobile ? `v${releaseInfo.latestVersion}` : `Update v${releaseInfo.latestVersion}`}
-              </a>
-            )}
-            {!recordHistory && !isMobile && (
-              <button
-                onClick={() => setRecordHistory(true)}
-                title="Click to resume logging projected songs"
-                style={{ padding: '0.35rem 0.7rem', borderRadius: '999px', fontSize: '0.72rem', fontWeight: 700, background: 'rgba(245,158,11,0.16)', color: '#D97706', border: '1px solid rgba(245,158,11,0.35)', whiteSpace: 'nowrap' }}
-              >
-                Practice Mode
-              </button>
-            )}
-            <button onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')} className="liquid-pill" style={{ padding: '0.45rem', borderRadius: '0.65rem', color: 'var(--ink)', display: 'flex' }}>
-              {theme === 'light' ? <Moon size={15} /> : <Sun size={15} />}
-            </button>
+          <div className="liquid-pill" style={{ display: 'flex', padding: '0.25rem', borderRadius: '0.85rem', gap: '0.2rem' }}>
             <button
-              onClick={() => setShowSettings(true)}
-              className="liquid-pill"
+              onClick={() => setActiveTab('setlists')}
               style={{
-                padding: isMobile ? '0.45rem' : '0.5rem 0.85rem',
-                borderRadius: '0.65rem',
-                fontSize: '0.82rem',
-                fontWeight: 600,
-                color: 'var(--ink)',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem'
+                padding: '0.45rem 0.9rem', borderRadius: '0.65rem', fontSize: '0.825rem', fontWeight: 600,
+                display: 'flex', alignItems: 'center', gap: '0.4rem',
+                background: activeTab === 'setlists' ? 'var(--surface-solid)' : 'transparent',
+                color: activeTab === 'setlists' ? 'var(--ink)' : 'var(--muted)',
+                boxShadow: activeTab === 'setlists' ? '0 2px 6px rgba(0,0,0,0.06)' : 'none',
               }}
             >
-              <Settings size={15} /> {!isMobile && 'Settings'}
+              <ListMusic size={15} /> Setlists
             </button>
-            <button onClick={() => supabase.auth.signOut()} style={{ padding: '0.45rem', borderRadius: '0.65rem', color: 'var(--muted)', display: 'flex' }}>
-              <LogOut size={16} />
+            <button
+              onClick={() => setActiveTab('songs')}
+              style={{
+                padding: '0.45rem 0.9rem', borderRadius: '0.65rem', fontSize: '0.825rem', fontWeight: 600,
+                display: 'flex', alignItems: 'center', gap: '0.4rem',
+                background: activeTab === 'songs' ? 'var(--surface-solid)' : 'transparent',
+                color: activeTab === 'songs' ? 'var(--ink)' : 'var(--muted)',
+                boxShadow: activeTab === 'songs' ? '0 2px 6px rgba(0,0,0,0.06)' : 'none',
+              }}
+            >
+              <Music size={15} /> Songs
+            </button>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            {latestRelease && (
+              <a
+                href={latestRelease.url}
+                target="_blank"
+                rel="noreferrer"
+                style={{ padding: '0.45rem 0.75rem', borderRadius: '0.75rem', fontSize: '0.78rem', fontWeight: 700, background: '#16A34A', color: '#FFFFFF', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '0.35rem' }}
+              >
+                <Download size={13} /> Update v{latestRelease.version}
+              </a>
+            )}
+
+            {!isElectronApp && !latestRelease && (
+              <a
+                href="https://github.com/nothxnry/WorshipSlides-Public"
+                target="_blank"
+                rel="noreferrer"
+                title="Download Desktop App"
+                className="liquid-pill"
+                style={{ padding: '0.45rem 0.75rem', borderRadius: '0.75rem', fontSize: '0.78rem', fontWeight: 600, color: 'var(--ink)', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: '0.35rem' }}
+              >
+                <Monitor size={14} /> Desktop App
+              </a>
+            )}
+
+            <button
+              onClick={() => setShowBgModal(true)}
+              className="liquid-pill"
+              style={{ padding: '0.5rem 0.85rem', borderRadius: '0.75rem', fontSize: '0.825rem', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--ink)' }}
+            >
+              <Settings size={14} /> Settings
+            </button>
+
+            <button
+              onClick={() => supabase.auth.signOut()}
+              title="Sign Out"
+              className="liquid-pill"
+              style={{ padding: '0.5rem', borderRadius: '0.75rem', color: 'var(--muted)', display: 'flex', alignItems: 'center' }}
+            >
+              <LogOut size={15} />
             </button>
           </div>
         </div>
       </header>
 
-      <main style={{ flex: 1, maxWidth: '58rem', width: '100%', margin: '0 auto', padding: isMobile ? '1.5rem 1rem' : '2.5rem 1.5rem' }}>
-        {activeTab === 'setlists' ? (
+      <main style={{ maxWidth: '960px', margin: '0 auto', padding: '2rem 1.25rem' }}>
+        {loading ? (
+          <p style={{ textAlign: 'center', color: 'var(--muted)', padding: '3rem 0' }}>Loading library...</p>
+        ) : activeTab === 'setlists' ? (
           <SetlistsView
             setlists={setlists}
             songs={songs}
             selectedBg={selectedBg}
             hasValidCustomMedia={hasValidCustomMedia}
             maxLinesPerSlide={maxLinesPerSlide}
-            onNewSetlist={() => { setNewSetlistTitle(''); setNewSetlistItems([]); setShowNewSetlist(true); }}
-            onPresentSetlist={startPresentationFromSetlist}
+            onNewSetlist={() => setIsAddSetlistOpen(true)}
+            onPresentSetlist={presentSetlist}
             openMenuSetlistId={openMenuSetlistId}
             setOpenMenuSetlistId={setOpenMenuSetlistId}
             setOpenMenuSongId={setOpenMenuSongId}
-            onEditSetlist={(item: any) => setEditingSetlist({ ...item, song_ids: item.song_ids || [] })}
+            onEditSetlist={openEditSetlistModal}
             onDeleteSetlist={handleDeleteSetlist}
-            presets={PRESET_BACKGROUNDS}
+            presets={BACKGROUND_PRESETS}
             onChangeSetlistItemBg={handleChangeSetlistItemBg}
             onImportPptxToSetlist={handleImportPptxToSetlist}
             onExportSetlistPptx={handleExportSetlistPptx}
             onExportWorshipBundle={handleExportWorshipBundle}
             onImportWorshipBundle={handleImportWorshipBundle}
-
           />
         ) : (
           <SongsView
@@ -1229,21 +862,14 @@ export default function App() {
             searchQuery={searchQuery}
             setSearchQuery={setSearchQuery}
             maxLinesPerSlide={maxLinesPerSlide}
-            onNewSong={() => setNewSong({ title: '', artist: '', key: '', ccliNumber: '', copyright: '', lyrics: '' })}
-            onPresentSong={startSingleSongPresentation}
+            onNewSong={() => setIsAddSongOpen(true)}
+            onPresentSong={presentSingleSong}
             openMenuSongId={openMenuSongId}
             setOpenMenuSongId={setOpenMenuSongId}
             setOpenMenuSetlistId={setOpenMenuSetlistId}
-            onEditSong={(song: any) => {
-              const meta = getSongLicenses()[song.id] || getSongLicenses()[song.title] || {};
-              setEditingSong({
-                ...song,
-                ccliNumber: song.ccli_number || meta.ccliNumber || '',
-                copyright: song.copyright || meta.copyright || '',
-              });
-            }}
+            onEditSong={openEditSongModal}
             onDeleteSong={handleDeleteSong}
-            presets={PRESET_BACKGROUNDS}
+            presets={BACKGROUND_PRESETS}
             songBgMap={songBgMap}
             onChangeSongBg={handleChangeSongBg}
             selectedBg={selectedBg}
@@ -1254,11 +880,11 @@ export default function App() {
       </main>
 
       <SettingsModal
-        show={showSettings}
-        onClose={() => setShowSettings(false)}
+        show={showBgModal}
+        onClose={() => setShowBgModal(false)}
         selectedBg={selectedBg}
         setSelectedBg={setSelectedBg}
-        presets={PRESET_BACKGROUNDS}
+        presets={BACKGROUND_PRESETS}
         customMediaUrl={customMediaUrl}
         setCustomMediaUrl={setCustomMediaUrl}
         uploadedMediaKind={uploadedMediaKind}
@@ -1268,7 +894,7 @@ export default function App() {
         overlayDarkness={overlayDarkness}
         slideFont={slideFont}
         setSlideFont={setSlideFont}
-        fonts={SLIDE_FONTS}
+        fonts={FONT_OPTIONS}
         fontSize={fontSize}
         setFontSize={setFontSize}
         hasMediaBackground={hasMediaBackground}
@@ -1291,53 +917,73 @@ export default function App() {
       />
 
       <SongModal
-        title="Add Song"
-        song={newSong}
+        title="Add New Song"
+        song={isAddSongOpen ? newSong : null}
         setSong={setNewSong}
         onSubmit={handleAddSong}
-        onClose={() => setNewSong(null)}
+        onClose={() => setIsAddSongOpen(false)}
         submitLabel="Save Song"
         maxLinesPerSlide={maxLinesPerSlide}
       />
 
       <SongModal
-        title="Rename / Edit Song"
+        title="Edit Song"
         song={editingSong}
         setSong={setEditingSong}
         onSubmit={handleUpdateSong}
         onClose={() => setEditingSong(null)}
-        submitLabel="Save Changes"
+        submitLabel="Update Song"
         maxLinesPerSlide={maxLinesPerSlide}
       />
 
       <SetlistModal
-        modalTitle="New Setlist"
-        isOpen={showNewSetlist}
-        onClose={() => setShowNewSetlist(false)}
+        modalTitle="Create New Setlist"
+        isOpen={isAddSetlistOpen}
+        onClose={() => setIsAddSetlistOpen(false)}
         setlistTitle={newSetlistTitle}
         setSetlistTitle={setNewSetlistTitle}
         songs={songs}
-        items={newSetlistItems}
-        setItems={setNewSetlistItems}
-        onSubmit={handleCreateSetlist}
+        items={selectedSetlistItems}
+        setItems={setSelectedSetlistItems}
+        onSubmit={handleAddSetlist}
         submitLabel="Save Setlist"
-        presets={PRESET_BACKGROUNDS}
+        presets={BACKGROUND_PRESETS}
       />
 
       <SetlistModal
-        modalTitle="Rename / Edit Setlist"
+        modalTitle="Edit Setlist"
         isOpen={Boolean(editingSetlist)}
         onClose={() => setEditingSetlist(null)}
-        setlistTitle={editingSetlist?.title || ''}
-        setSetlistTitle={(val: string) => setEditingSetlist({ ...editingSetlist, title: val })}
+        setlistTitle={editSetlistTitle}
+        setSetlistTitle={setEditSetlistTitle}
         songs={songs}
-        items={editingSetlist?.song_ids || []}
-        setItems={(updated: any[]) => setEditingSetlist({ ...editingSetlist, song_ids: updated })}
+        items={editSetlistItems}
+        setItems={setEditSetlistItems}
         onSubmit={handleUpdateSetlist}
-        submitLabel="Save Setlist Changes"
-        presets={PRESET_BACKGROUNDS}
+        submitLabel="Update Setlist"
+        presets={BACKGROUND_PRESETS}
       />
+
+      {presentingSlides && (
+        <Presenter
+          slides={presentingSlides}
+          currentIdx={currentSlideIdx}
+          setCurrentIdx={setCurrentSlideIdx}
+          onClose={() => setPresentingSlides(null)}
+          defaultBg={selectedBg}
+          presets={BACKGROUND_PRESETS}
+          customMediaUrl={customMediaUrl}
+          uploadedMediaKind={uploadedMediaKind}
+          customMediaFailed={customMediaFailed}
+          setCustomMediaFailed={setCustomMediaFailed}
+          overlayDarkness={overlayDarkness}
+          slideFont={slideFont}
+          fontSize={fontSize}
+          fadeEnabled={fadeEnabled}
+          showCcliFooter={showCcliFooter}
+          churchCcliLicense={churchCcliLicense}
+        />
+      )}
     </div>
   );
 }
-
