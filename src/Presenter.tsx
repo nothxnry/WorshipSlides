@@ -1526,22 +1526,6 @@ export function Presenter({
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "0.35rem" }}>
               {videoPresets.map((p: any) => {
-                const selected = !liveCustomMedia && liveBgOverride === p.id;
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    onClick={() => {
-                      setLiveCustomMedia(null);
-                      setLiveBgOverride(selected ? "" : p.id);
-                    }}
-                    style={{
-                      padding: "0.4rem 0.55rem",
-                      borderRadius: "0.5rem",
-                      fontSize: "0.72rem",
-                      fontWeight: 500,
-                      textAlign: "left",
-                      background: selected ? "rgba(37,99,235,0.28)" : "rgba(255,255,255,0
             <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "0.35rem" }}>
               {videoPresets.map((p: any) => {
                 const selected = !liveCustomMedia && liveBgOverride === p.id;
