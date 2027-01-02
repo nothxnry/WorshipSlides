@@ -830,33 +830,60 @@ export function Presenter({
         } else {
           c.style.display = 'block';
           if (mode === 'jesus-names') {
-            var jbg = ctx.createRadialGradient(w*0.5, h*0.5, 20, w*0.5, h*0.5, w*0.7);
-            jbg.addColorStop(0, '#18181B'); jbg.addColorStop(0.6, '#09090B'); jbg.addColorStop(1, '#020203');
-            ctx.fillStyle = jbg; ctx.fillRect(0, 0, w, h);
-            var sp = Math.max(28, Math.round(w / 36));
-            var pl = 0.08 + 0.05 * Math.sin(tick * 1.4);
-            ctx.strokeStyle = 'rgba(255,255,255,' + pl + ')'; ctx.lineWidth = 1;
-            for (var gx = (tick * 10) % sp; gx < w; gx += sp) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke(); }
-            for (var gy = (tick * 10) % sp; gy < h; gy += sp) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke(); }
+            ctx.fillStyle = '#050505';
+            ctx.fillRect(0, 0, w, h);
+            var nList = [
+              'PRINCE OF PEACE  LAMB OF GOD  WONDERFUL COUNSELOR  DELIVERER  EL SHADDAI  KING OF KINGS  ',
+              'JEHOVAH JIREH  CREATOR  LIVING WATER  PROTECTOR  SAVIOR  ALPHA AND OMEGA  JEHOVAH SHALOM  ',
+              'EMMANUEL  LORD OF LORDS  HEALER  YAHWEH  BRIGHT AND MORNING STAR  REDEEMER  ROCK OF AGES  ',
+              'DEFENDER  GREAT HIGH PRIEST  RESURRECTION AND THE LIFE  HOLY ONE  ALMIGHTY  LORD OF HOSTS  ',
+              'STRONG TOWER  EVERLASTING  WAY THE TRUTH AND THE LIFE  GREAT I AM  FRIEND  CORNERSTONE  '
+            ];
+            var fPx = Math.max(9, Math.round(w / 92));
+            ctx.font = '700 ' + fPx + 'px "Montserrat", "Inter", sans-serif';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            var rH = fPx * 1.42;
+            var rCount = Math.ceil(h / rH) + 1;
+            for (var r = 0; r < rCount; r++) {
+              var lineStr = nList[r % nList.length].repeat(4);
+              var dir = r % 2 === 0 ? -1 : 1;
+              var off = ((tick * 16 * dir) % 260) - 260;
+              ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+              ctx.fillText(lineStr, off, r * rH + rH * 0.5);
+            }
+            ctx.save();
+            var hSize = Math.min(w * 0.25, h * 0.46);
+            ctx.font = '900 ' + hSize + 'px "Anton", "Bebas Neue", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            var pls = 0.28 + 0.08 * Math.sin(tick * 1.5);
+            ctx.shadowColor = 'rgba(255, 255, 255, 0.5)';
+            ctx.shadowBlur = 35;
+            ctx.fillStyle = 'rgba(255, 255, 255, ' + pls + ')';
+            ctx.fillText('JESUS', w * 0.5, h * 0.52);
+            ctx.restore();
           } else if (mode === 'golden-curtain') {
             var gcbg = ctx.createLinearGradient(0, 0, 0, h);
             gcbg.addColorStop(0, '#140B04'); gcbg.addColorStop(0.5, '#261407'); gcbg.addColorStop(1, '#0C0602');
             ctx.fillStyle = gcbg; ctx.fillRect(0, 0, w, h);
-            var gcglow = ctx.createRadialGradient(w*0.5, h*0.45, 10, w*0.5, h*0.45, w*0.55);
-            gcglow.addColorStop(0, 'rgba(245,158,11,' + (0.22 + 0.06 * Math.sin(tick * 1.4)) + ')');
+            var gcglow = ctx.createRadialGradient(w*0.5, h*0.48, 10, w*0.5, h*0.48, w*0.52);
+            gcglow.addColorStop(0, 'rgba(245,158,11,' + (0.26 + 0.06 * Math.sin(tick * 1.4)) + ')');
             gcglow.addColorStop(1, 'rgba(245,158,11,0)');
             ctx.fillStyle = gcglow; ctx.fillRect(0, 0, w, h);
-            var sc = Math.max(48, Math.floor(w / 18));
+            var sc = Math.max(54, Math.floor(w / 16));
             for (var si = 0; si < sc; si++) {
-              var sx = (si / sc) * w + Math.sin(tick * 1.2 + si * 0.4) * 3;
-              var sh = 0.1 + 0.16 * Math.abs(Math.sin(tick * 1.5 + si * 0.7));
+              var sx = (si / sc) * w + Math.sin(tick * 1.2 + si * 0.4) * 2.5;
+              var sh = 0.12 + 0.18 * Math.abs(Math.sin(tick * 1.5 + si * 0.7));
               var sgrad = ctx.createLinearGradient(sx, 0, sx, h);
-              sgrad.addColorStop(0, 'rgba(251,191,36,' + (sh * 1.3) + ')');
+              sgrad.addColorStop(0, 'rgba(251,191,36,' + (sh * 1.35) + ')');
               sgrad.addColorStop(0.5, 'rgba(217,119,6,' + sh + ')');
               sgrad.addColorStop(1, 'rgba(120,53,15,0.05)');
               ctx.strokeStyle = sgrad; ctx.lineWidth = si % 3 === 0 ? 1.8 : 1;
               ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, h); ctx.stroke();
             }
+          } else if (mode === 'rain') {
+
           } else if (mode === 'rain') {
             var g = ctx.createLinearGradient(0,0,w,h);
             g.addColorStop(0,'#1E3A5F'); g.addColorStop(0.5,'#2E5278'); g.addColorStop(1,'#14263D');
