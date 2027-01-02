@@ -11,7 +11,7 @@ export const BACKGROUND_PRESETS = [
   { id: 'clean-dark', name: 'Deep Charcoal', type: 'color', className: 'bg-neutral-950 text-white' },
 ];
 
-export const FONT_OPTIONS = [
+export { FONT_OPTIONS } from './fonts';
   { id: 'jost', name: 'Jost (Modern Clean)', className: 'font-display', family: "'Jost', sans-serif" },
   { id: 'inter', name: 'Inter (Crisp Sans)', className: 'font-sans', family: "'Inter', sans-serif" },
   { id: 'playfair', name: 'Playfair Display (Classic Serif)', className: 'font-serif', family: "'Playfair Display', Georgia, serif" },
