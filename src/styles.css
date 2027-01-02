@@ -289,3 +289,10 @@ button:active {
 .bg-cathedral { background: radial-gradient(circle at 50% 0%, #1E3A8A 0%, #090D16 70%) !important; }
 .bg-velvet { background: linear-gradient(135deg, #13091F 0%, #2E1065 50%, #090D16 100%) !important; })
 
+.proj-font-backlit {
+  font-family: 'Anton', 'Bebas Neue', sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: rgba(255, 240, 210, 0.58) !important;
+  text-shadow: 0 0 28px rgba(251, 191, 36, 0.55), 0 0 60px rgba(245, 158, 11, 0.35) !important;
+}
