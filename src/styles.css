@@ -269,3 +269,18 @@ button:active {
   background-size: 16px 16px, 100% 100%;
   color: #0f172a;
 }
+.bg-sky-950 { background: linear-gradient(135deg, #082F49, #0C4A6E) !important; }
+.bg-blue-950 { background: linear-gradient(135deg, #0F172A, #1E3A8A) !important; }
+.bg-indigo-950 { background: linear-gradient(135deg, #1E1B4B, #312E81) !important; }
+.bg-rose-950 { background: linear-gradient(135deg, #4C0519, #881337) !important; }
+.bg-emerald-950 { background: linear-gradient(135deg, #022C22, #065F46) !important; }
+.bg-slate-950 { background: linear-gradient(135deg, #020617, #0F172A) !important; }
+.bg-cyan-950 { background: linear-gradient(135deg, #083344, #155E75) !important; }
+.bg-amber-950 { background: linear-gradient(135deg, #451A03, #78350F) !important; }
+.bg-orange-950 { background: linear-gradient(135deg, #431407, #7C2D12) !important; }
+.bg-stone-900 { background: linear-gradient(135deg, #1C1917, #292524) !important; }
+.bg-amber-50 { background: linear-gradient(135deg, #FFFBEB, #FEF3C7) !important; }
+.bg-sky-50 { background: linear-gradient(135deg, #F0F9FF, #E0F2FE) !important; }
+.bg-white { background: #FFFFFF !important; }
+.bg-neutral-950 { background: #050505 !important; }
+
