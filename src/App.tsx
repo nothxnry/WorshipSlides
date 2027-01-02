@@ -680,7 +680,7 @@ export default function App() {
         <div className="liquid-modal" style={{ borderRadius: '1.5rem', maxWidth: '410px', width: '100%', padding: '2.25rem' }}>
           <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
           <img
-              src="/icon.png"
+              src="/icon.svg"
               alt="WorshipSlides Logo"
               style={{ width: '52px', height: '52px', borderRadius: '14px', objectFit: 'cover', display: 'inline-block', marginBottom: '0.85rem' }}
           />
@@ -758,7 +758,7 @@ export default function App() {
         <div style={{ maxWidth: '960px', margin: '0 auto', padding: '0.85rem 1.25rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
            <img
-              src="/icon.png"
+              src="/icon.svg"
               alt="WorshipSlides Logo"
               style={{ width: '32px', height: '32px', borderRadius: '9px', objectFit: 'cover' }}
            /> 
