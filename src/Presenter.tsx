@@ -63,6 +63,7 @@ export function Presenter({
   const [autoLoopSeconds, setAutoLoopSeconds] = useState<number>(8);
   const [showShortcuts, setShowShortcuts] = useState<boolean>(false);
   const [midiDeviceCount, setMidiDeviceCount] = useState<number>(0);
+  const [showTileBgs, setShowTileBgs] = useState<boolean>(true);
 
   const [quickInput, setQuickInput] = useState<string>("");
   const [quickSlides, setQuickSlides] = useState<any[] | null>(null);
@@ -455,7 +456,7 @@ export function Presenter({
       : bgInfo.mode === "pptx"
       ? bgInfo.color || "#0F172A"
       : bgInfo.mode === "preset" && !liveHasMedia
-      ? bgInfo.preset.bgColor || (bgInfo.preset.isLight ? "#FFFFFF" : "#020617")
+      ? bgInfo.preset.bgColor || (bgInfo.preset.isLight ? "#FFFFFF" : "transparent")
       : "#020617";
     root.style.color = textColor;
 
@@ -811,9 +812,6 @@ export function Presenter({
       var clouds = Array.from({length: 8}, function(_, i) {
         return {x: (i/8)*w, y: h*(0.15+Math.random()*0.65), r: 160+Math.random()*180, s: 0.25+Math.random()*0.35};
       });
-      var stars = Array.from({length: 140}, function() {
-        return {x: Math.random()*w, y: Math.random()*h, r: 1+Math.random()*2, s: 0.2+Math.random()*0.3, p: Math.random()*6.28};
-      });
       var bokehOrbs = Array.from({length: 28}, function() {
         return {x: Math.random()*w, y: Math.random()*h, r: 35+Math.random()*75, vx: (Math.random()-0.5)*0.35, vy: -0.15-Math.random()*0.35, p: Math.random()*6.28, hue: Math.random()>0.4 ? '245, 158, 11' : '251, 191, 36'};
       });
@@ -831,7 +829,35 @@ export function Presenter({
           c.style.display = 'none';
         } else {
           c.style.display = 'block';
-          if (mode === 'rain') {
+          if (mode === 'jesus-names') {
+            var jbg = ctx.createRadialGradient(w*0.5, h*0.5, 20, w*0.5, h*0.5, w*0.7);
+            jbg.addColorStop(0, '#18181B'); jbg.addColorStop(0.6, '#09090B'); jbg.addColorStop(1, '#020203');
+            ctx.fillStyle = jbg; ctx.fillRect(0, 0, w, h);
+            var sp = Math.max(28, Math.round(w / 36));
+            var pl = 0.08 + 0.05 * Math.sin(tick * 1.4);
+            ctx.strokeStyle = 'rgba(255,255,255,' + pl + ')'; ctx.lineWidth = 1;
+            for (var gx = (tick * 10) % sp; gx < w; gx += sp) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke(); }
+            for (var gy = (tick * 10) % sp; gy < h; gy += sp) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke(); }
+          } else if (mode === 'golden-curtain') {
+            var gcbg = ctx.createLinearGradient(0, 0, 0, h);
+            gcbg.addColorStop(0, '#140B04'); gcbg.addColorStop(0.5, '#261407'); gcbg.addColorStop(1, '#0C0602');
+            ctx.fillStyle = gcbg; ctx.fillRect(0, 0, w, h);
+            var gcglow = ctx.createRadialGradient(w*0.5, h*0.45, 10, w*0.5, h*0.45, w*0.55);
+            gcglow.addColorStop(0, 'rgba(245,158,11,' + (0.22 + 0.06 * Math.sin(tick * 1.4)) + ')');
+            gcglow.addColorStop(1, 'rgba(245,158,11,0)');
+            ctx.fillStyle = gcglow; ctx.fillRect(0, 0, w, h);
+            var sc = Math.max(48, Math.floor(w / 18));
+            for (var si = 0; si < sc; si++) {
+              var sx = (si / sc) * w + Math.sin(tick * 1.2 + si * 0.4) * 3;
+              var sh = 0.1 + 0.16 * Math.abs(Math.sin(tick * 1.5 + si * 0.7));
+              var sgrad = ctx.createLinearGradient(sx, 0, sx, h);
+              sgrad.addColorStop(0, 'rgba(251,191,36,' + (sh * 1.3) + ')');
+              sgrad.addColorStop(0.5, 'rgba(217,119,6,' + sh + ')');
+              sgrad.addColorStop(1, 'rgba(120,53,15,0.05)');
+              ctx.strokeStyle = sgrad; ctx.lineWidth = si % 3 === 0 ? 1.8 : 1;
+              ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, h); ctx.stroke();
+            }
+          } else if (mode === 'rain') {
             var g = ctx.createLinearGradient(0,0,w,h);
             g.addColorStop(0,'#1E3A5F'); g.addColorStop(0.5,'#2E5278'); g.addColorStop(1,'#14263D');
             ctx.fillStyle = g; ctx.fillRect(0,0,w,h);
@@ -857,16 +883,6 @@ export function Presenter({
               ctx.fillStyle = 'rgba(224,242,254,0.42)'; ctx.fill();
               rv.y += rv.speed;
               if (topY > h) { rv.y = -10; rv.x = Math.random()*w; }
-            });
-          } else if (mode === 'stars') {
-            var sg = ctx.createRadialGradient(w*0.5,h*0.2,10,w*0.5,h*0.5,w);
-            sg.addColorStop(0,'#0F172A'); sg.addColorStop(1,'#020617');
-            ctx.fillStyle = sg; ctx.fillRect(0,0,w,h);
-            stars.forEach(function(s){
-              var tw = 0.35+0.65*Math.abs(Math.sin(tick+s.p));
-              ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,6.28);
-              ctx.fillStyle='rgba(248,250,252,'+tw+')'; ctx.fill();
-              s.y -= s.s*0.4; if(s.y<0) s.y=h;
             });
           } else if (mode === 'clouds') {
             var cg = ctx.createLinearGradient(0,0,w,h);
@@ -933,7 +949,7 @@ export function Presenter({
               ctx.fillStyle = glow;
               ctx.beginPath(); ctx.arc(em.x, em.y, em.r * 3.5, 0, 6.28); ctx.fill();
             });
-          } else if (mode === 'dust') {
+          } else {
             var dg = ctx.createRadialGradient(w*0.5,h*0.3,20,w*0.5,h*0.5,w);
             dg.addColorStop(0,'#1E293B'); dg.addColorStop(1,'#090D16');
             ctx.fillStyle = dg; ctx.fillRect(0,0,w,h);
@@ -945,15 +961,6 @@ export function Presenter({
               if (dm.x < 0) dm.x = w; if (dm.x > w) dm.x = 0;
               if (dm.y < 0) dm.y = h; if (dm.y > h) dm.y = 0;
             });
-          } else {
-            var wg = ctx.createLinearGradient(0,0,0,h);
-            wg.addColorStop(0,'#082F49'); wg.addColorStop(1,'#020617');
-            ctx.fillStyle = wg; ctx.fillRect(0,0,w,h);
-            for(var k=0;k<4;k++){
-              ctx.beginPath(); ctx.moveTo(0,h);
-              for(var x=0;x<=w;x+=25){ ctx.lineTo(x, h*(0.55+k*0.1)+Math.sin(x*0.004+tick+k)*24); }
-              ctx.lineTo(w,h); ctx.fillStyle='rgba(56,189,248,'+(0.06+k*0.03)+')'; ctx.fill();
-            }
           }
         }
         requestAnimationFrame(loop);
@@ -1225,7 +1232,7 @@ export function Presenter({
           )}
         </div>
 
-        <form onSubmit={handleQuickProject} style={{ display: "flex", alignItems: "center", gap: "0.35rem", flex: "1 1 180px", maxWidth: "265px" }}>
+        <form onSubmit={handleQuickProject} style={{ display: "flex", alignItems: "center", gap: "0.35rem", flex: "1 1 165px", maxWidth: "250px" }}>
           <input
             type="text"
             placeholder="Instant Bible (e.g. Psalm 23) or text..."
@@ -1274,6 +1281,24 @@ export function Presenter({
               </select>
             )}
           </div>
+
+          <button
+            type="button"
+            onClick={() => setShowTileBgs((v) => !v)}
+            title="Show or hide backgrounds on slide tiles"
+            style={{
+              padding: "0.4rem 0.6rem",
+              borderRadius: "0.6rem",
+              fontSize: "0.72rem",
+              fontWeight: 600,
+              background: showTileBgs ? "rgba(56,189,248,0.18)" : "rgba(255,255,255,0.08)",
+              border: showTileBgs ? "1px solid rgba(56,189,248,0.4)" : "1px solid rgba(255,255,255,0.1)",
+              color: showTileBgs ? "#7DD3FC" : "#94A3B8",
+              whiteSpace: "nowrap",
+            }}
+          >
+            {showTileBgs ? "Tile Bg: ON" : "Tile Bg: OFF"}
+          </button>
 
           <div style={{ display: "flex", padding: "0.2rem", borderRadius: "0.6rem", background: "rgba(255,255,255,0.07)", border: "1px solid rgba(255,255,255,0.1)", gap: "0.2rem" }}>
             <button type="button" onClick={() => setOutputMode("fullscreen")} style={{ padding: "0.26rem 0.5rem", borderRadius: "0.45rem", fontSize: "0.72rem", fontWeight: 600, background: outputMode === "fullscreen" ? "#2563EB" : "transparent", color: outputMode === "fullscreen" ? "#fff" : "#94A3B8" }}>Full</button>
@@ -1390,21 +1415,38 @@ export function Presenter({
               const badgeColor = s.sectionColor || (s.isTitleSlide ? "#3B82F6" : s.isCountdown ? "#F59E0B" : s.isCustomSlide ? "#8B5CF6" : "#10B981");
               const badgeLabel = s.sectionLabel || (s.isTitleSlide ? "Title" : s.isCountdown ? "Timer" : s.isCustomSlide ? "Custom" : `Slide ${idx + 1}`);
               const preview = Array.isArray(s.elements) && s.elements.length > 0 ? s.elements.map((el: any) => el.text).filter(Boolean).join(" • ") : s.isTitleSlide ? s.title : s.isCustomSlide ? s.heading || s.text : stripChordsFromText(s.text || "");
-              const thumbBg = s.customBgUrl
-                ? `linear-gradient(rgba(2,6,23,0.45), rgba(2,6,23,0.55)), url(${s.customBgUrl}) center/cover`
+              const tileBgInfo = resolveSlideBg(s);
+              const thumbBg = !showTileBgs
+                ? "rgba(30, 41, 59, 0.7)"
+                : s.customBgUrl
+                ? `linear-gradient(rgba(2,6,23,0.42), rgba(2,6,23,0.52)), url(${s.customBgUrl}) center/cover`
                 : s.originalBgUrl
                 ? `url(${s.originalBgUrl}) center/cover`
-                : s.originalBgColor || "rgba(30, 41, 59, 0.7)";
+                : s.originalBgColor
+                ? s.originalBgColor
+                : tileBgInfo.mode === "preset"
+                ? tileBgInfo.preset.bgColor || "#0F172A"
+                : "rgba(30, 41, 59, 0.7)";
+              const tileTextColor =
+                showTileBgs && tileBgInfo.mode === "preset" && tileBgInfo.preset.isLight && !s.customBgUrl
+                  ? "#0F172A"
+                  : "#FFFFFF";
               return (
-                <button key={idx} type="button" onClick={() => { if (!s.isCustomSlide) setAutoLoopActive(false); setCurrentIdx(idx); }} style={{ position: "relative", aspectRatio: "16 / 9", borderRadius: "0.8rem", overflow: "hidden", border: active ? "2px solid #60A5FA" : "1px solid rgba(255,255,255,0.12)", background: thumbBg, display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "0.6rem", textAlign: "left", color: "#fff" }}>
+                <button
+                  key={idx}
+                  type="button"
+                  className={showTileBgs && tileBgInfo.mode === "preset" ? tileBgInfo.preset.className : ""}
+                  onClick={() => { if (!s.isCustomSlide) setAutoLoopActive(false); setCurrentIdx(idx); }}
+                  style={{ position: "relative", aspectRatio: "16 / 9", borderRadius: "0.8rem", overflow: "hidden", border: active ? "2px solid #60A5FA" : "1px solid rgba(255,255,255,0.12)", background: thumbBg, display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "0.6rem", textAlign: "left", color: tileTextColor }}
+                >
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%", gap: "0.25rem" }}>
-                    <span style={{ fontSize: "0.65rem", fontWeight: 700, padding: "0.14rem 0.48rem", borderRadius: "0.38rem", background: badgeColor }}>{badgeLabel}</span>
+                    <span style={{ fontSize: "0.65rem", fontWeight: 700, padding: "0.14rem 0.48rem", borderRadius: "0.38rem", background: badgeColor, color: "#FFFFFF" }}>{badgeLabel}</span>
                     <div style={{ display: "flex", alignItems: "center", gap: "0.25rem" }}>
                       {s.customBgUrl && <span style={{ padding: "0.14rem 0.38rem", borderRadius: "0.35rem", background: "rgba(124,58,237,0.85)", color: "#fff", fontSize: "0.6rem", fontWeight: 700 }}>Media</span>}
                       {s.audioUrl && <span style={{ padding: "0.15rem 0.35rem", borderRadius: "0.35rem", background: "rgba(0,0,0,0.65)", color: "#38BDF8" }}><Music size={11} /></span>}
                     </div>
                   </div>
-                  <div className={slideFont?.className || ""} style={{ fontFamily: slideFont?.family, fontSize: "0.78rem", fontWeight: 600, lineHeight: 1.32, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden", textShadow: "0 1px 6px rgba(0,0,0,0.8)" }}>
+                  <div className={slideFont?.className || ""} style={{ fontFamily: slideFont?.family, fontSize: "0.78rem", fontWeight: 600, lineHeight: 1.32, display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden", textShadow: tileTextColor === "#FFFFFF" ? "0 1px 6px rgba(0,0,0,0.8)" : "none" }}>
                     {preview || "(Empty Slide)"}
                   </div>
                 </button>
