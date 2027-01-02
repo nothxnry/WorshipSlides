@@ -1526,8 +1526,6 @@ export function Presenter({
 
             <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "0.35rem" }}>
               {videoPresets.map((p: any) => {
-            <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "0.35rem" }}>
-              {videoPresets.map((p: any) => {
                 const selected = !liveCustomMedia && liveBgOverride === p.id;
                 return (
                   <button
