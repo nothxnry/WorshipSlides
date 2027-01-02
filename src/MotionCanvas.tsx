@@ -140,10 +140,8 @@ export function MotionCanvas({ mode }: { mode: string }) {
           ctx.beginPath();
           ctx.moveTo(x, 0);
           ctx.lineTo(x, h);
-          ctx.stroke();
+           ctx.stroke();
         }
-      }
-
       } else if (mode === 'rain') {
         const g = ctx.createLinearGradient(0, 0, w, h);
         g.addColorStop(0, '#1E3A5F');
