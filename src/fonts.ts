@@ -8,6 +8,7 @@ export interface WorshipFont {
 
 export const WORSHIP_FONTS: WorshipFont[] = [
   // Modern Worship Sans (8)
+  { id: 'backlit', name: 'Backlit Stage Glow (Translucent)', className: 'proj-font-backlit', family: "'Anton', 'Bebas Neue', sans-serif" },
   { id: 'display', name: 'Jost (Modern Worship)', category: 'Sans', family: "'Jost', sans-serif", className: 'proj-font-display' },
   { id: 'sans', name: 'Inter (Clean UI)', category: 'Sans', family: "'Inter', sans-serif", className: 'proj-font-sans' },
   { id: 'montserrat', name: 'Montserrat (Bold Geometric)', category: 'Sans', family: "'Montserrat', sans-serif", className: 'proj-font-montserrat' },
