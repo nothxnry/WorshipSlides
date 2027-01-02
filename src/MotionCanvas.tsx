@@ -85,41 +85,35 @@ export function MotionCanvas({ mode }: { mode: string }) {
     function draw() {
       if (!ctx) return;
       tick += 0.015;
-
+     
       if (mode === 'jesus-names') {
-        ctx.fillStyle = '#050505';
+        // Pure monochrome geometric light grid & pulsing radial stage glow (no baked-in text)
+        const bg = ctx.createRadialGradient(w * 0.5, h * 0.5, 20, w * 0.5, h * 0.5, w * 0.7);
+        bg.addColorStop(0, '#18181B');
+        bg.addColorStop(0.6, '#09090B');
+        bg.addColorStop(1, '#020203');
+        ctx.fillStyle = bg;
         ctx.fillRect(0, 0, w, h);
 
-        const fontSizePx = Math.max(9, Math.round(w / 95));
-        ctx.font = `700 ${fontSizePx}px "Inter", sans-serif`;
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
+        const spacing = Math.max(28, Math.round(w / 36));
+        const pulse = 0.08 + 0.05 * Math.sin(tick * 1.4);
+        ctx.strokeStyle = `rgba(255, 255, 255, ${pulse})`;
+        ctx.lineWidth = 1;
 
-        const rowH = fontSizePx * 1.45;
-        const rows = Math.ceil(h / rowH) + 1;
-
-        for (let r = 0; r < rows; r++) {
-          const baseStr = namesList[r % namesList.length];
-          const fullLine = baseStr.repeat(4);
-          const dir = r % 2 === 0 ? -1 : 1;
-          const offset = ((tick * 18 * dir) % 240) - 240;
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.13)';
-          ctx.fillText(fullLine, offset, r * rowH + rowH * 0.5);
+        for (let x = (tick * 10) % spacing; x < w; x += spacing) {
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, h);
+          ctx.stroke();
         }
-
-        // Illuminated "JESUS" kinetic spotlight mask
-        ctx.save();
-        const heroSize = Math.min(w * 0.24, h * 0.44);
-        ctx.font = `900 ${heroSize}px "Jost", "Inter", sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        const pulse = 0.26 + 0.08 * Math.sin(tick * 1.6);
-        ctx.shadowColor = 'rgba(255, 255, 255, 0.45)';
-        ctx.shadowBlur = 32;
-        ctx.fillStyle = `rgba(255, 255, 255, ${pulse})`;
-        ctx.fillText('JESUS', w * 0.5, h * 0.52);
-        ctx.restore();
+        for (let y = (tick * 10) % spacing; y < h; y += spacing) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(w, y);
+          ctx.stroke();
+        }
       } else if (mode === 'golden-curtain') {
+        // Pure warm amber vertical stage light curtain (no baked-in text)
         const bg = ctx.createLinearGradient(0, 0, 0, h);
         bg.addColorStop(0, '#140B04');
         bg.addColorStop(0.5, '#261407');
@@ -127,31 +121,20 @@ export function MotionCanvas({ mode }: { mode: string }) {
         ctx.fillStyle = bg;
         ctx.fillRect(0, 0, w, h);
 
-        // Warm glowing background typography
-        ctx.save();
-        const topSubSize = Math.max(11, Math.round(w * 0.017));
-        ctx.font = `800 ${topSubSize}px "Jost", sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.fillStyle = 'rgba(253, 230, 138, 0.48)';
-        ctx.fillText('WORTHY IS YOUR NAME JESUS', w * 0.5, h * 0.16);
+        const glow = ctx.createRadialGradient(w * 0.5, h * 0.45, 10, w * 0.5, h * 0.45, w * 0.55);
+        glow.addColorStop(0, `rgba(245, 158, 11, ${0.22 + 0.06 * Math.sin(tick * 1.4)})`);
+        glow.addColorStop(1, 'rgba(245, 158, 11, 0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 0, w, h);
 
-        const bigWordSize = Math.min(w * 0.23, h * 0.42);
-        ctx.font = `900 ${bigWordSize}px "Jost", sans-serif`;
-        ctx.shadowColor = 'rgba(245, 158, 11, 0.6)';
-        ctx.shadowBlur = 45;
-        ctx.fillStyle = `rgba(217, 119, 6, ${0.34 + 0.07 * Math.sin(tick * 1.4)})`;
-        ctx.fillText('JESUS', w * 0.5, h * 0.53);
-        ctx.restore();
-
-        // Shimmering vertical golden light curtain strings
         const stringCount = Math.max(48, Math.floor(w / 18));
         for (let i = 0; i < stringCount; i++) {
           const x = (i / stringCount) * w + Math.sin(tick * 1.2 + i * 0.4) * 3;
-          const shimmer = 0.08 + 0.14 * Math.abs(Math.sin(tick * 1.5 + i * 0.7));
+          const shimmer = 0.1 + 0.16 * Math.abs(Math.sin(tick * 1.5 + i * 0.7));
           const grad = ctx.createLinearGradient(x, 0, x, h);
           grad.addColorStop(0, `rgba(251, 191, 36, ${shimmer * 1.3})`);
           grad.addColorStop(0.5, `rgba(217, 119, 6, ${shimmer})`);
-          grad.addColorStop(1, 'rgba(120, 53, 15, 0.04)');
+          grad.addColorStop(1, 'rgba(120, 53, 15, 0.05)');
           ctx.strokeStyle = grad;
           ctx.lineWidth = i % 3 === 0 ? 1.8 : 1;
           ctx.beginPath();
@@ -159,6 +142,8 @@ export function MotionCanvas({ mode }: { mode: string }) {
           ctx.lineTo(x, h);
           ctx.stroke();
         }
+      }
+
       } else if (mode === 'rain') {
         const g = ctx.createLinearGradient(0, 0, w, h);
         g.addColorStop(0, '#1E3A5F');
