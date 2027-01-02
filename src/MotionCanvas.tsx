@@ -20,7 +20,6 @@ export function MotionCanvas({ mode }: { mode: string }) {
     };
     window.addEventListener('resize', handleResize);
 
-    // 1. Raindrops on Glass
     const rainStreaks = Array.from({ length: 130 }, () => ({
       x: Math.random() * w,
       y: Math.random() * h,
@@ -29,6 +28,7 @@ export function MotionCanvas({ mode }: { mode: string }) {
       alpha: 0.16 + Math.random() * 0.28,
       width: 0.8 + Math.random() * 0.8,
     }));
+
     const glassRivulets = Array.from({ length: 45 }, () => ({
       x: Math.random() * w,
       y: Math.random() * h,
@@ -37,7 +37,6 @@ export function MotionCanvas({ mode }: { mode: string }) {
       r: 1.1 + Math.random() * 1.1,
     }));
 
-    // 2. Drifting Clouds
     const clouds = Array.from({ length: 8 }, (_, i) => ({
       x: (i / 8) * w,
       y: h * (0.15 + Math.random() * 0.65),
@@ -45,16 +44,6 @@ export function MotionCanvas({ mode }: { mode: string }) {
       s: 0.25 + Math.random() * 0.35,
     }));
 
-    // 3. Slow Starry Sky
-    const stars = Array.from({ length: 140 }, () => ({
-      x: Math.random() * w,
-      y: Math.random() * h,
-      r: 1 + Math.random() * 2,
-      s: 0.2 + Math.random() * 0.3,
-      p: Math.random() * 6.28,
-    }));
-
-    // 5. Warm Worship Bokeh
     const bokehOrbs = Array.from({ length: 28 }, () => ({
       x: Math.random() * w,
       y: Math.random() * h,
@@ -65,7 +54,6 @@ export function MotionCanvas({ mode }: { mode: string }) {
       hue: Math.random() > 0.4 ? '245, 158, 11' : '251, 191, 36',
     }));
 
-    // 7. Floating Embers
     const embers = Array.from({ length: 75 }, () => ({
       x: Math.random() * w,
       y: Math.random() * h,
@@ -75,7 +63,6 @@ export function MotionCanvas({ mode }: { mode: string }) {
       alpha: 0.35 + Math.random() * 0.55,
     }));
 
-    // 8. Golden Dust Motes
     const dustMotes = Array.from({ length: 90 }, () => ({
       x: Math.random() * w,
       y: Math.random() * h,
@@ -85,13 +72,94 @@ export function MotionCanvas({ mode }: { mode: string }) {
       p: Math.random() * 6.28,
     }));
 
+    const namesList = [
+      'PRINCE OF PEACE  LAMB OF GOD  WONDERFUL COUNSELOR  DELIVERER  EL SHADDAI  KING OF KINGS  ',
+      'JEHOVAH JIREH  CREATOR  LIVING WATER  PROTECTOR  SAVIOR  ALPHA AND OMEGA  JEHOVAH SHALOM  ',
+      'EMMANUEL  LORD OF LORDS  HEALER  YAHWEH  BRIGHT AND MORNING STAR  REDEEMER  ROCK OF AGES  ',
+      'DEFENDER  GREAT HIGH PRIEST  RESURRECTION AND THE LIFE  HOLY ONE  ALMIGHTY  LORD OF HOSTS  ',
+      'STRONG TOWER  EVERLASTING  WAY THE TRUTH AND THE LIFE  GREAT I AM  FRIEND  CORNERSTONE  ',
+    ];
+
     let tick = 0;
 
-    function loop() {
+    function draw() {
       if (!ctx) return;
       tick += 0.015;
 
-      if (mode === 'rain') {
+      if (mode === 'jesus-names') {
+        ctx.fillStyle = '#050505';
+        ctx.fillRect(0, 0, w, h);
+
+        const fontSizePx = Math.max(9, Math.round(w / 95));
+        ctx.font = `700 ${fontSizePx}px "Inter", sans-serif`;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+
+        const rowH = fontSizePx * 1.45;
+        const rows = Math.ceil(h / rowH) + 1;
+
+        for (let r = 0; r < rows; r++) {
+          const baseStr = namesList[r % namesList.length];
+          const fullLine = baseStr.repeat(4);
+          const dir = r % 2 === 0 ? -1 : 1;
+          const offset = ((tick * 18 * dir) % 240) - 240;
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.13)';
+          ctx.fillText(fullLine, offset, r * rowH + rowH * 0.5);
+        }
+
+        // Illuminated "JESUS" kinetic spotlight mask
+        ctx.save();
+        const heroSize = Math.min(w * 0.24, h * 0.44);
+        ctx.font = `900 ${heroSize}px "Jost", "Inter", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const pulse = 0.26 + 0.08 * Math.sin(tick * 1.6);
+        ctx.shadowColor = 'rgba(255, 255, 255, 0.45)';
+        ctx.shadowBlur = 32;
+        ctx.fillStyle = `rgba(255, 255, 255, ${pulse})`;
+        ctx.fillText('JESUS', w * 0.5, h * 0.52);
+        ctx.restore();
+      } else if (mode === 'golden-curtain') {
+        const bg = ctx.createLinearGradient(0, 0, 0, h);
+        bg.addColorStop(0, '#140B04');
+        bg.addColorStop(0.5, '#261407');
+        bg.addColorStop(1, '#0C0602');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, w, h);
+
+        // Warm glowing background typography
+        ctx.save();
+        const topSubSize = Math.max(11, Math.round(w * 0.017));
+        ctx.font = `800 ${topSubSize}px "Jost", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(253, 230, 138, 0.48)';
+        ctx.fillText('WORTHY IS YOUR NAME JESUS', w * 0.5, h * 0.16);
+
+        const bigWordSize = Math.min(w * 0.23, h * 0.42);
+        ctx.font = `900 ${bigWordSize}px "Jost", sans-serif`;
+        ctx.shadowColor = 'rgba(245, 158, 11, 0.6)';
+        ctx.shadowBlur = 45;
+        ctx.fillStyle = `rgba(217, 119, 6, ${0.34 + 0.07 * Math.sin(tick * 1.4)})`;
+        ctx.fillText('JESUS', w * 0.5, h * 0.53);
+        ctx.restore();
+
+        // Shimmering vertical golden light curtain strings
+        const stringCount = Math.max(48, Math.floor(w / 18));
+        for (let i = 0; i < stringCount; i++) {
+          const x = (i / stringCount) * w + Math.sin(tick * 1.2 + i * 0.4) * 3;
+          const shimmer = 0.08 + 0.14 * Math.abs(Math.sin(tick * 1.5 + i * 0.7));
+          const grad = ctx.createLinearGradient(x, 0, x, h);
+          grad.addColorStop(0, `rgba(251, 191, 36, ${shimmer * 1.3})`);
+          grad.addColorStop(0.5, `rgba(217, 119, 6, ${shimmer})`);
+          grad.addColorStop(1, 'rgba(120, 53, 15, 0.04)');
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = i % 3 === 0 ? 1.8 : 1;
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, h);
+          ctx.stroke();
+        }
+      } else if (mode === 'rain') {
         const g = ctx.createLinearGradient(0, 0, w, h);
         g.addColorStop(0, '#1E3A5F');
         g.addColorStop(0.5, '#2E5278');
@@ -131,7 +199,7 @@ export function MotionCanvas({ mode }: { mode: string }) {
           ctx.lineWidth = rv.r * 1.1;
           ctx.stroke();
           ctx.beginPath();
-          ctx.ellipse(rv.x, rv.y, rv.r * 0.85, rv.r * 1.25, 0, 0, Math.PI * 2);
+          ctx.ellipse(rv.x, rv.y, rv.r * 0.85, rv.r * 1.25, 0, 0, 6.28);
           ctx.fillStyle = 'rgba(224,242,254,0.42)';
           ctx.fill();
           rv.y += rv.speed;
@@ -140,22 +208,6 @@ export function MotionCanvas({ mode }: { mode: string }) {
             rv.x = Math.random() * w;
           }
         });
-      } else if (mode === 'stars') {
-        const sg = ctx.createRadialGradient(w * 0.5, h * 0.2, 10, w * 0.5, h * 0.5, w);
-        sg.addColorStop(0, '#0F172A');
-        sg.addColorStop(1, '#020617');
-        ctx.fillStyle = sg;
-        ctx.fillRect(0, 0, w, h);
-
-        stars.forEach((s) => {
-          const tw = 0.35 + 0.65 * Math.abs(Math.sin(tick + s.p));
-          ctx.beginPath();
-          ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-          ctx.fillStyle = `rgba(248,250,252,${tw})`;
-          ctx.fill();
-          s.y -= s.s * 0.4;
-          if (s.y < 0) s.y = h;
-        });
       } else if (mode === 'clouds') {
         const cg = ctx.createLinearGradient(0, 0, w, h);
         cg.addColorStop(0, '#0F172A');
@@ -163,14 +215,13 @@ export function MotionCanvas({ mode }: { mode: string }) {
         cg.addColorStop(1, '#172554');
         ctx.fillStyle = cg;
         ctx.fillRect(0, 0, w, h);
-
         clouds.forEach((cl) => {
           const rg = ctx.createRadialGradient(cl.x, cl.y, 10, cl.x, cl.y, cl.r);
           rg.addColorStop(0, 'rgba(147,197,253,0.16)');
           rg.addColorStop(1, 'rgba(147,197,253,0)');
           ctx.fillStyle = rg;
           ctx.beginPath();
-          ctx.arc(cl.x, cl.y, cl.r, 0, Math.PI * 2);
+          ctx.arc(cl.x, cl.y, cl.r, 0, 6.28);
           ctx.fill();
           cl.x += cl.s;
           if (cl.x - cl.r > w) cl.x = -cl.r;
@@ -182,7 +233,6 @@ export function MotionCanvas({ mode }: { mode: string }) {
         bg.addColorStop(1, '#0F0905');
         ctx.fillStyle = bg;
         ctx.fillRect(0, 0, w, h);
-
         bokehOrbs.forEach((orb) => {
           const pulse = 0.08 + 0.12 * Math.abs(Math.sin(tick * 0.8 + orb.p));
           const rg = ctx.createRadialGradient(orb.x, orb.y, 4, orb.x, orb.y, orb.r);
@@ -191,9 +241,8 @@ export function MotionCanvas({ mode }: { mode: string }) {
           rg.addColorStop(1, `rgba(${orb.hue}, 0)`);
           ctx.fillStyle = rg;
           ctx.beginPath();
-          ctx.arc(orb.x, orb.y, orb.r, 0, Math.PI * 2);
+          ctx.arc(orb.x, orb.y, orb.r, 0, 6.28);
           ctx.fill();
-
           orb.x += orb.vx;
           orb.y += orb.vy;
           if (orb.y + orb.r < 0) {
@@ -210,7 +259,6 @@ export function MotionCanvas({ mode }: { mode: string }) {
         ag.addColorStop(1, '#09111E');
         ctx.fillStyle = ag;
         ctx.fillRect(0, 0, w, h);
-
         const ribbons = [
           { color: '16, 185, 129', yBase: 0.35, amp: 55, speed: 0.8 },
           { color: '56, 189, 248', yBase: 0.45, amp: 45, speed: 1.1 },
@@ -220,10 +268,7 @@ export function MotionCanvas({ mode }: { mode: string }) {
           ctx.beginPath();
           ctx.moveTo(0, h);
           for (let x = 0; x <= w; x += 20) {
-            const y =
-              h * rb.yBase +
-              Math.sin(x * 0.003 + tick * rb.speed + idx) * rb.amp +
-              Math.cos(x * 0.007 - tick * 0.5) * 20;
+            const y = h * rb.yBase + Math.sin(x * 0.003 + tick * rb.speed + idx) * rb.amp + Math.cos(x * 0.007 - tick * 0.5) * 20;
             ctx.lineTo(x, y);
           }
           ctx.lineTo(w, h);
@@ -241,7 +286,6 @@ export function MotionCanvas({ mode }: { mode: string }) {
         eg.addColorStop(1, '#3B1708');
         ctx.fillStyle = eg;
         ctx.fillRect(0, 0, w, h);
-
         embers.forEach((em) => {
           em.sway += 0.03;
           em.y -= em.vy;
@@ -255,20 +299,19 @@ export function MotionCanvas({ mode }: { mode: string }) {
           glow.addColorStop(1, 'rgba(234, 88, 12, 0)');
           ctx.fillStyle = glow;
           ctx.beginPath();
-          ctx.arc(em.x, em.y, em.r * 3.5, 0, Math.PI * 2);
+          ctx.arc(em.x, em.y, em.r * 3.5, 0, 6.28);
           ctx.fill();
         });
-      } else if (mode === 'dust') {
+      } else {
         const dg = ctx.createRadialGradient(w * 0.5, h * 0.3, 20, w * 0.5, h * 0.5, w);
         dg.addColorStop(0, '#1E293B');
         dg.addColorStop(1, '#090D16');
         ctx.fillStyle = dg;
         ctx.fillRect(0, 0, w, h);
-
         dustMotes.forEach((dm) => {
           const alpha = 0.2 + 0.45 * Math.abs(Math.sin(tick + dm.p));
           ctx.beginPath();
-          ctx.arc(dm.x, dm.y, dm.r, 0, Math.PI * 2);
+          ctx.arc(dm.x, dm.y, dm.r, 0, 6.28);
           ctx.fillStyle = `rgba(253, 224, 71, ${alpha})`;
           ctx.fill();
           dm.x += dm.vx;
@@ -278,30 +321,12 @@ export function MotionCanvas({ mode }: { mode: string }) {
           if (dm.y < 0) dm.y = h;
           if (dm.y > h) dm.y = 0;
         });
-      } else {
-        // Default: Calm Ocean Waves
-        const wg = ctx.createLinearGradient(0, 0, 0, h);
-        wg.addColorStop(0, '#082F49');
-        wg.addColorStop(1, '#020617');
-        ctx.fillStyle = wg;
-        ctx.fillRect(0, 0, w, h);
-
-        for (let k = 0; k < 4; k++) {
-          ctx.beginPath();
-          ctx.moveTo(0, h);
-          for (let x = 0; x <= w; x += 25) {
-            ctx.lineTo(x, h * (0.55 + k * 0.1) + Math.sin(x * 0.004 + tick + k) * 24);
-          }
-          ctx.lineTo(w, h);
-          ctx.fillStyle = `rgba(56,189,248,${0.06 + k * 0.03})`;
-          ctx.fill();
-        }
       }
 
-      animId = requestAnimationFrame(loop);
+      animId = requestAnimationFrame(draw);
     }
 
-    loop();
+    draw();
     return () => {
       cancelAnimationFrame(animId);
       window.removeEventListener('resize', handleResize);
@@ -318,6 +343,7 @@ export function MotionCanvas({ mode }: { mode: string }) {
         height: '100%',
         display: 'block',
         zIndex: 0,
+        pointerEvents: 'none',
       }}
     />
   );
