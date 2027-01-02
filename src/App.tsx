@@ -679,9 +679,12 @@ export default function App() {
       <div className="ambient-mesh" style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1.25rem' }}>
         <div className="liquid-modal" style={{ borderRadius: '1.5rem', maxWidth: '410px', width: '100%', padding: '2.25rem' }}>
           <div style={{ textAlign: 'center', marginBottom: '1.75rem' }}>
-            <div style={{ width: '48px', height: '48px', borderRadius: '14px', background: 'var(--accent)', color: 'var(--accent-text)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: '0.85rem' }}>
-              <Sparkles size={22} />
-            </div>
+          <img
+              src="/logo.png"
+              alt="WorshipSlides Logo"
+              style={{ width: '52px', height: '52px', borderRadius: '14px', objectFit: 'cover', display: 'inline-block', marginBottom: '0.85rem' }}
+          />
+
             <h1 className="font-display" style={{ fontSize: '1.5rem', fontWeight: 700, letterSpacing: '-0.02em' }}>WorshipSlides</h1>
             <p style={{ fontSize: '0.875rem', color: 'var(--muted)', marginTop: '0.25rem' }}>
               {authMode === 'signin' ? 'Sign in to access your church library' : 'Create your WorshipSlides account'}
@@ -754,9 +757,12 @@ export default function App() {
       <header className="liquid-nav" style={{ position: 'sticky', top: 0, zIndex: 20 }}>
         <div style={{ maxWidth: '960px', margin: '0 auto', padding: '0.85rem 1.25rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.75rem', flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-            <div style={{ width: '32px', height: '32px', borderRadius: '9px', background: 'var(--accent)', color: 'var(--accent-text)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-              <Sparkles size={16} />
-            </div>
+           <img
+              src="/logo.png"
+              alt="WorshipSlides Logo"
+              style={{ width: '32px', height: '32px', borderRadius: '9px', objectFit: 'cover' }}
+           /> 
+
             <span className="font-display" style={{ fontWeight: 700, fontSize: '1.1rem', letterSpacing: '-0.02em' }}>WorshipSlides</span>
           </div>
 
