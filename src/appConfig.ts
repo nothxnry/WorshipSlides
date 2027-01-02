@@ -12,12 +12,6 @@ export const BACKGROUND_PRESETS = [
 ];
 
 export { FONT_OPTIONS } from './fonts';
-  { id: 'jost', name: 'Jost (Modern Clean)', className: 'font-display', family: "'Jost', sans-serif" },
-  { id: 'inter', name: 'Inter (Crisp Sans)', className: 'font-sans', family: "'Inter', sans-serif" },
-  { id: 'playfair', name: 'Playfair Display (Classic Serif)', className: 'font-serif', family: "'Playfair Display', Georgia, serif" },
-  { id: 'georgia', name: 'Georgia (Traditional)', className: 'font-serif', family: "Georgia, serif" },
-  { id: 'mono', name: 'JetBrains Mono (Code / Timer)', className: 'font-mono', family: "'JetBrains Mono', monospace" },
-];
 
 export const CURRENT_APP_VERSION = '1.0.0';
 
