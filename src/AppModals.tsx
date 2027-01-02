@@ -500,7 +500,7 @@ export function SettingsModal({
             </div>
           </div>
         ) : (
-                <div>
+          <div>
             <div
               className={!hasMediaBackground ? selectedBg.className : ''}
               style={{
@@ -877,13 +877,13 @@ export function SetlistModal({
     if (isSongSelected(songId)) {
       setItems(safeItems.filter((entry: any) => !(entry === songId || (entry && typeof entry === 'object' && entry.type === 'song' && entry.id === songId))));
     } else {
-      setItems([...safeItems, { type: 'song', id: songId, bgId: '' }]);
+      setItems([...safeItems, { type: 'song', id: songId, bgId: '', customBgUrl: '' }]);
     }
   };
 
   const updateSongEntry = (songId: any, patch: Record<string, any>) => {
     setItems(safeItems.map((entry: any) => {
-      if (entry === songId) return { type: 'song', id: songId, bgId: '', ...patch };
+      if (entry === songId) return { type: 'song', id: songId, bgId: '', customBgUrl: '', ...patch };
       if (entry && typeof entry === 'object' && entry.type === 'song' && entry.id === songId) {
         return { ...entry, ...patch };
       }
@@ -1004,7 +1004,7 @@ export function SetlistModal({
                       </label>
 
                       {checked && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
                           <label
                             title="Attach audio / pad to play when this song starts"
                             style={{
@@ -1037,9 +1037,53 @@ export function SetlistModal({
                             />
                           </label>
 
+                          <label
+                            title="Upload custom image or video background for this song"
+                            style={{
+                              padding: '0.28rem 0.5rem',
+                              borderRadius: '0.45rem',
+                              fontSize: '0.72rem',
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                              background: entry?.customBgUrl ? 'rgba(139,92,246,0.16)' : 'var(--surface-subtle)',
+                              border: entry?.customBgUrl ? '1px solid rgba(139,92,246,0.4)' : '1px solid var(--border-outer)',
+                              color: entry?.customBgUrl ? '#7C3AED' : 'var(--ink)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '0.25rem',
+                            }}
+                          >
+                            <Film size={12} />
+                            {entry?.customBgUrl ? 'Custom Bg' : 'Media'}
+                            <input
+                              type="file"
+                              accept="image/*,video/mp4,video/webm,video/ogg"
+                              style={{ display: 'none' }}
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (!file) return;
+                                updateSongEntry(song.id, {
+                                  customBgUrl: URL.createObjectURL(file),
+                                  bgId: '',
+                                });
+                                e.target.value = '';
+                              }}
+                            />
+                          </label>
+                          {entry?.customBgUrl && (
+                            <button
+                              type="button"
+                              title="Remove custom media"
+                              onClick={() => updateSongEntry(song.id, { customBgUrl: '' })}
+                              style={{ fontSize: '0.75rem', color: '#EF4444', fontWeight: 700, padding: '0 0.2rem' }}
+                            >
+                              ×
+                            </button>
+                          )}
+
                           <select
                             value={entry?.bgId || ''}
-                            onChange={(e) => updateSongEntry(song.id, { bgId: e.target.value })}
+                            onChange={(e) => updateSongEntry(song.id, { bgId: e.target.value, customBgUrl: '' })}
                             style={{ width: 'auto', padding: '0.3rem 0.55rem', fontSize: '0.75rem', borderRadius: '0.5rem' }}
                           >
                             <option value="">Default Theme</option>
@@ -1064,7 +1108,7 @@ export function SetlistModal({
                   <button
                     key={tpl.label}
                     type="button"
-                    onClick={() => setItems([...safeItems, { type: 'custom', ...tpl, position: 'center', bgId: '' }])}
+                    onClick={() => setItems([...safeItems, { type: 'custom', ...tpl, position: 'center', bgId: '', customBgUrl: '' }])}
                     style={{ fontSize: '0.72rem', fontWeight: 600, padding: '0.25rem 0.55rem', borderRadius: '0.45rem', background: 'var(--accent-soft)', color: 'var(--accent)' }}
                   >
                     + {tpl.label}
@@ -1072,7 +1116,7 @@ export function SetlistModal({
                 ))}
                 <button
                   type="button"
-                  onClick={() => setItems([...safeItems, { type: 'custom', heading: '', body: '', position: 'center', bgId: '' }])}
+                  onClick={() => setItems([...safeItems, { type: 'custom', heading: '', body: '', position: 'center', bgId: '', customBgUrl: '' }])}
                   style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--ink)', padding: '0.25rem 0.55rem', borderRadius: '0.45rem', border: '1px solid var(--border-outer)', display: 'flex', alignItems: 'center', gap: '0.2rem' }}
                 >
                   <Plus size={12} /> Blank Slide
@@ -1090,11 +1134,56 @@ export function SetlistModal({
                     </span>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                      <label
+                        title="Upload custom image or video background for this slide"
+                        style={{
+                          padding: '0.25rem 0.5rem',
+                          borderRadius: '0.45rem',
+                          fontSize: '0.72rem',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          background: entry.customBgUrl ? 'rgba(139,92,246,0.16)' : 'var(--surface-subtle)',
+                          border: entry.customBgUrl ? '1px solid rgba(139,92,246,0.4)' : '1px solid var(--border-outer)',
+                          color: entry.customBgUrl ? '#7C3AED' : 'var(--ink)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '0.25rem',
+                        }}
+                      >
+                        <Film size={11} /> {entry.customBgUrl ? 'Custom Bg' : 'Upload Bg'}
+                        <input
+                          type="file"
+                          accept="image/*,video/mp4,video/webm,video/ogg"
+                          style={{ display: 'none' }}
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (!file) return;
+                            const copy = [...safeItems];
+                            copy[idx] = { ...copy[idx], customBgUrl: URL.createObjectURL(file), bgId: '' };
+                            setItems(copy);
+                            e.target.value = '';
+                          }}
+                        />
+                      </label>
+                      {entry.customBgUrl && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const copy = [...safeItems];
+                            copy[idx] = { ...copy[idx], customBgUrl: '' };
+                            setItems(copy);
+                          }}
+                          style={{ fontSize: '0.72rem', color: '#EF4444', fontWeight: 700 }}
+                        >
+                          ×
+                        </button>
+                      )}
+
                       <select
                         value={entry.bgId || ''}
                         onChange={(e) => {
                           const copy = [...safeItems];
-                          copy[idx] = { ...copy[idx], bgId: e.target.value };
+                          copy[idx] = { ...copy[idx], bgId: e.target.value, customBgUrl: '' };
                           setItems(copy);
                         }}
                         style={{ width: 'auto', padding: '0.25rem 0.45rem', fontSize: '0.72rem', borderRadius: '0.45rem' }}
@@ -1167,4 +1256,3 @@ export function SetlistModal({
     </div>
   );
 }
-
