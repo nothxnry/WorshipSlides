@@ -506,7 +506,7 @@ export function SettingsModal({
               style={{
                 position: 'relative', height: '140px', borderRadius: '0.95rem', overflow: 'hidden',
                 display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', textAlign: 'center',
-                border: '1px solid var(--border-outer)', marginBottom: '1.25rem', backgroundColor: '#020617',
+                border: '1px solid var(--border-outer)', marginBottom: '1.25rem', backgroundColor: !hasMediaBackground && selectedBg.isLight ? '#FFFFFF' : '#020617',
                 color: hasMediaBackground ? '#FFFFFF' : (selectedBg.isLight ? '#0F172A' : '#FFFFFF')
               }}
             >
