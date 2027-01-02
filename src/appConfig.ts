@@ -1,3 +1,5 @@
+export { WORSHIP_FONTS as FONT_OPTIONS } from './fonts';
+
 export const BACKGROUND_PRESETS = [
   { id: 'rain', name: 'Rain Window (Motion)', type: 'video', className: 'bg-sky-950' },
   { id: 'clouds', name: 'Drifting Clouds (Motion)', type: 'video', className: 'bg-blue-950' },
@@ -7,11 +9,15 @@ export const BACKGROUND_PRESETS = [
   { id: 'aurora', name: 'Northern Lights (Motion)', type: 'video', className: 'bg-emerald-950' },
   { id: 'embers', name: 'Rising Embers (Motion)', type: 'video', className: 'bg-orange-950' },
   { id: 'dust', name: 'Golden Dust (Motion)', type: 'video', className: 'bg-stone-900' },
-  { id: 'clean-light', name: 'Pure White', type: 'color', className: 'bg-white text-slate-900', isLight: true },
-  { id: 'clean-dark', name: 'Deep Charcoal', type: 'color', className: 'bg-neutral-950 text-white' },
+  { id: 'royal-indigo', name: 'Royal Indigo', type: 'color', className: 'bg-indigo-950', bgColor: '#1E1B4B' },
+  { id: 'deep-ocean', name: 'Deep Sanctuary Blue', type: 'color', className: 'bg-blue-950', bgColor: '#0F172A' },
+  { id: 'crimson-dusk', name: 'Crimson Dusk', type: 'color', className: 'bg-rose-950', bgColor: '#4C0519' },
+  { id: 'forest-sage', name: 'Deep Forest', type: 'color', className: 'bg-emerald-950', bgColor: '#022C22' },
+  { id: 'warm-parchment', name: 'Warm Parchment', type: 'color', className: 'bg-amber-50', bgColor: '#FFFBEB', isLight: true },
+  { id: 'soft-sky', name: 'Morning Sky', type: 'color', className: 'bg-sky-50', bgColor: '#F0F9FF', isLight: true },
+  { id: 'clean-light', name: 'Pure White', type: 'color', className: 'bg-white', bgColor: '#FFFFFF', isLight: true },
+  { id: 'clean-dark', name: 'Pure Black', type: 'color', className: 'bg-neutral-950', bgColor: '#000000' },
 ];
-
-export { WORSHIP_FONTS as FONT_OPTIONS } from './fonts';
 
 export const CURRENT_APP_VERSION = '1.0.0';
 
