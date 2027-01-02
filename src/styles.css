@@ -283,4 +283,6 @@ button:active {
 .bg-sky-50 { background: linear-gradient(135deg, #F0F9FF, #E0F2FE) !important; }
 .bg-white { background: #FFFFFF !important; }
 .bg-neutral-950 { background: #050505 !important; }
+.bg-cathedral { background: radial-gradient(circle at 50% 0%, #1E3A8A 0%, #090D16 70%) !important; }
+.bg-velvet { background: linear-gradient(135deg, #13091F 0%, #2E1065 50%, #090D16 100%) !important; })
 
